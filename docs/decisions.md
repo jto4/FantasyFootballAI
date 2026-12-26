@@ -910,3 +910,24 @@ The app had been closed since November 27, so its own saved lines stop at week 1
   with no games in the loaded seasons. Draft planning keeps everyone, since rookies have no games.
 - **Receptions leans need one point of edge.** Thinner ones went 193–163 over the season but
   87–84 in weeks 9–16. Chosen after seeing these weeks, like the receiving-yard limit.
+
+## Betting review: scoreless games, overs and the refit (December 26, 2026)
+
+Tested on 3,700 receiving props rebuilt for weeks 1–16 of 2026 at an assumed −110.
+
+- **Scoreless games.** The stats feed has no row for a receiver who played without a catch or
+  target. Those leans were never graded and those games were missing from his history. Snap counts
+  now supply a zero (`addScorelessGames`), only once his team's stats are in. Counting them took
+  overs from 57.4% to 52.7%; unders were unchanged at 58%. In the model they cut receiving-yards
+  bias from +1.25 to +0.55 and average error from 24.91 to 24.72. Fantasy projections do not use
+  this yet.
+- **Receiving overs get no lean.** They went 45–44 and 40–39 in the two halves of the season, apart
+  from 1.5-catch lines, whose overs hit 54.5% whatever the model says and are rarely priced at −110.
+  Unders went 150–125 and 107–66. Chosen after seeing these weeks, so not proof of an edge.
+- **No automatic refit.** The weight was to be refit from the app's own graded leans at 500 (479
+  were graded, and it would have moved 25% to 45%). Those are only the props where the model
+  disagreed most, and the lean cutoffs assume 25%. On all props, 20–45% scored alike for receptions
+  and 45% was worse for yards. The weight now changes only by hand from `prop-line-review.mjs`.
+- **Record.** Leans still ungraded four days after kickoff count as not played, not as waiting. The
+  page names the weeks covered. It does not show the record under today’s rules (86–36), because
+  the rules were picked on those weeks.

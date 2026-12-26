@@ -179,3 +179,20 @@
   color: var(--muted);
   cursor: pointer;
 }
+
+.props-table-wrap {
+  margin-top: 8px;
+}
+.betting-record {
+  margin: 16px 0;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.betting-record h3 {
+  margin: 0 0 8px;
+}
+.betting-record p {
+  margin: 0 0 6px;
+}

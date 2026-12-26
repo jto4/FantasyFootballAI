@@ -472,8 +472,11 @@ export function propModelEligible(stat: PropModelStat, position: string, base: n
 }
 
 /**
- * Starting share of the model's disagreement with the line that it is allowed to claim. Books price information this model lacks (role changes, injuries, coaching), so the
- * line is the anchor until graded results support a different weight.
+ * Share of the model's disagreement with the line that it may claim. Books price information this
+ * model lacks (role changes, injuries, coaching), so the line is the anchor. It is changed only
+ * from every published line (scripts/research/prop-line-review.mjs), never refit from the app's own
+ * leans: those are the props where the model already disagreed most, and the lean cutoffs assume
+ * this weight.
  */
 export const defaultMarketWeight = 0.25;
 
@@ -501,29 +504,4 @@ export function anchoredOverChance(
   modelWeight: number,
 ) {
   return 0.5 + modelWeight * (probabilityOver(line, mean, outcome) - 0.5);
-}
-
-/**
- * Refits the model's weight against the line from graded props by log loss. Returns undefined
- * until there are enough decided props to trust it: one week's fit does not carry over (week 7 of
- * 2026 chose 0.8 for receiving stats and lost to 0.25 on week 8), so this spans several weeks.
- */
-export function fitMarketWeight(
-  graded: { line: number; mean: number; stat: PropModelStat; over: boolean }[],
-  settings: PropModelSettings,
-  minimum = 500,
-) {
-  if (graded.length < minimum) return undefined;
-  let best: { weight: number; logLoss: number } | undefined;
-  for (let weight = 0; weight <= 1.0001; weight += 0.05) {
-    let logLoss = 0;
-    for (const g of graded) {
-      const p = anchoredOverChance(g.line, g.mean, settings[g.stat].outcome, weight);
-      const q = Math.min(0.99, Math.max(0.01, p));
-      logLoss -= Math.log(g.over ? q : 1 - q);
-    }
-    logLoss /= graded.length;
-    if (!best || logLoss < best.logLoss) best = { weight: Math.round(weight * 100) / 100, logLoss };
-  }
-  return best;
 }

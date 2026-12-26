@@ -12,6 +12,8 @@ export interface PropLean {
    */
   score: number;
 }
+/** Why a prop the model favors still shows no lean. */
+export type PropNoLeanReason = 'thin' | 'over' | 'price' | 'status';
 export interface PropBoardRow {
   id: string;
   gameId: string;
@@ -36,6 +38,10 @@ export interface PropBoardRow {
   overGames: number;
   average?: number;
   lean?: PropLean;
+  /** Set when the model beats break-even but a rule holds the lean back. */
+  noLean?: PropNoLeanReason;
+  /** This week's injury designation, e.g. Questionable. */
+  status?: string;
   /** Fantasy team in the active league that rosters this player. */
   fantasyTeam?: string;
   /** The prop model's view, when it has enough history for this player and stat. */
@@ -93,6 +99,33 @@ export const minLeanEdge: Partial<Record<FootballStatKey, number>> = {
 };
 
 /**
+ * Stats whose overs get no lean. Rebuilt over weeks 1–16 of 2026 with scoreless games counted,
+ * overs went 85–83 (45–44, then 40–39) outside 1.5-catch lines, whose overs books rarely price at
+ * −110. Unders went 257–191.
+ */
+export const underOnlyStats: readonly string[] = ['receiving_yards', 'receptions'];
+
+/** Why today's rules would hold back a lean with this edge, or undefined when they allow it. */
+export function leanHeldBack(input: {
+  stat: FootballStatKey;
+  side: 'over' | 'under';
+  edge: number;
+  priced: boolean;
+  minEdge?: number;
+  status?: string | undefined;
+}): PropNoLeanReason | undefined {
+  if (input.status && /^(out|doubtful|injured reserve|ir)$/i.test(input.status)) return 'status';
+  if (input.side === 'over' && underOnlyStats.includes(input.stat)) return 'over';
+  // TD and interception lines are usually priced far from −110, so without a real price there is
+  // no honest break-even to beat.
+  if (['passing_tds', 'passing_interceptions'].includes(input.stat) && !input.priced)
+    return 'price';
+  return input.edge > Math.max(minLeanEdge[input.stat] ?? 0, input.minEdge ?? 0)
+    ? undefined
+    : 'thin';
+}
+
+/**
  * Joins published prop lines with the app's own stat projection and this season's game log. Leans
  * come from the prop model's line-anchored chance; each is tracked and graded so its record, not
  * its confidence, decides whether it deserves attention.
@@ -105,6 +138,8 @@ export function buildPropBoard(input: {
   rosters?: { teamName: string; players: { name: string; nflTeam?: string; espnId?: string }[] }[];
   /** Owner's minimum edge over break-even (a fraction, e.g. 0.03) before a lean is shown. */
   minEdge?: number;
+  /** The player's injury designation this week, when one is reported. */
+  status?: (line: PropLine, game: FootballGame, team: string | undefined) => string | undefined;
   /** Prop model for one line; undefined when the player lacks history. */
   predict?: (
     line: PropLine,
@@ -157,6 +192,17 @@ export function buildPropBoard(input: {
         side,
       };
     }
+    const status = input.status?.(line, game, team);
+    const heldBack =
+      model &&
+      leanHeldBack({
+        stat: line.stat,
+        side: model.side,
+        edge: model.edge,
+        priced: (model.side === 'over' ? line.overOdds : line.underOdds) !== undefined,
+        ...(input.minEdge !== undefined ? { minEdge: input.minEdge } : {}),
+        status,
+      });
     const fantasyTeam =
       (espnId && owners.get(`id:${espnId}`)) ||
       owners.get(`name:${playerNameKey(line.playerName)}`);
@@ -186,15 +232,11 @@ export function buildPropBoard(input: {
         ...(recent.length
           ? { average: round(recent.reduce((a, b) => a + b, 0) / recent.length) }
           : {}),
-        // TD and interception lines are usually priced far from −110, so without a real price
-        // there is no honest break-even to beat.
-        ...(model &&
-        !(
-          ['passing_tds', 'passing_interceptions'].includes(line.stat) &&
-          (model.side === 'over' ? line.overOdds : line.underOdds) === undefined
-        )
-          ? model.edge > Math.max(minLeanEdge[line.stat] ?? 0, input.minEdge ?? 0)
-            ? {
+        ...(status ? { status } : {}),
+        ...(model && model.edge > 0
+          ? heldBack
+            ? { noLean: heldBack }
+            : {
                 lean: {
                   side: model.side,
                   strength:
@@ -202,7 +244,6 @@ export function buildPropBoard(input: {
                   score: model.edge,
                 } satisfies PropLean,
               }
-            : {}
           : {}),
         ...(fantasyTeam ? { fantasyTeam } : {}),
         ...(model ? { model } : {}),
@@ -256,8 +297,14 @@ export function gradePropLean(
   return { actual, outcome, gradedAt: now };
 }
 
+/**
+ * A lean still ungraded this long after kickoff never will be: stats and snap counts are in, and
+ * the player did not take the field. Sportsbooks void those too.
+ */
+const didNotPlayAfterMs = 4 * 86_400_000;
+
 /** Win-loss record by strength, against the 52.4% needed to profit at −110. */
-export function summarizePropLeans(records: PropLeanRecord[]) {
+export function summarizePropLeans(records: PropLeanRecord[], now = Date.now()) {
   const tally = (rows: PropLeanRecord[]) => {
     const wins = rows.filter((r) => r.result?.outcome === 'win').length;
     const losses = rows.filter((r) => r.result?.outcome === 'loss').length;
@@ -272,6 +319,17 @@ export function summarizePropLeans(records: PropLeanRecord[]) {
   // Only leans the prop model priced count; earlier gap-based leans used a different method.
   records = records.filter((r) => r.overChance !== undefined);
   const graded = records.filter((r) => r.result);
+  const didNotPlay = records.filter(
+    (r) => !r.result && r.kickoffAt && now - Date.parse(r.kickoffAt) > didNotPlayAfterMs,
+  ).length;
+  const weeks = [
+    ...new Set(
+      graded.flatMap((r) => {
+        const week = /^\d{4}_(\d{2})_/.exec(r.gameId)?.[1];
+        return week ? [Number(week)] : [];
+      }),
+    ),
+  ].sort((a, b) => a - b);
   // Brier score of the model's over chance on decided props; 0.25 is a coin flip.
   const priced = graded.filter((r) => r.overChance !== undefined && r.result!.outcome !== 'push');
   const brier = priced.length
@@ -289,7 +347,10 @@ export function summarizePropLeans(records: PropLeanRecord[]) {
     return sum + (r.result!.outcome === 'win' ? profit : -1);
   }, 0);
   return {
-    pending: records.length - graded.length,
+    pending: records.length - graded.length - didNotPlay,
+    didNotPlay,
+    /** NFL weeks with at least one graded lean. */
+    weeks,
     priced: {
       ...tally(withPrice),
       units: Math.round(units * 100) / 100,

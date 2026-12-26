@@ -19,8 +19,12 @@ import { propModelFor } from '../../apps/api/dist/prop-model-runtime.js';
 const [linesFile, firstWeek, lastWeek, outFile] = process.argv.slice(2);
 const season = Number(process.argv.find((a) => a.startsWith('--season='))?.slice(9) ?? 2026);
 const data = await new PublicFootballData().get(season);
+// A failed schedule download would otherwise read as a season with no props.
+if (!data.games.length) throw new Error(data.warnings.join(' ') || 'No NFL games were loaded.');
 const usage = await new PublicUsageData().get(season).catch(() => undefined);
 const saved = JSON.parse(readFileSync(linesFile, 'utf8')).items;
+// Players who played without a catch have no stat row; the app counts those games as zero.
+const played = propModelFor(data, usage).rows;
 const rows = [];
 for (let week = Number(firstWeek); week <= Number(lastWeek); week++) {
   // Nothing from this week or later reaches the model.
@@ -59,7 +63,7 @@ for (let week = Number(firstWeek); week <= Number(lastWeek); week++) {
   const board = buildPropBoard({
     lines,
     games,
-    stats: before.players,
+    stats: model.rows,
     week,
     minEdge: 0,
     predict: (line, game, team) =>
@@ -82,7 +86,7 @@ for (let week = Number(firstWeek); week <= Number(lastWeek); week++) {
         line: r.line,
         side: 'over',
       },
-      data.players,
+      played,
       '',
     );
     if (graded)

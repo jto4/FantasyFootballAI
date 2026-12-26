@@ -562,6 +562,7 @@ const propBoard = createPropBoard({
   leans: propLeans,
   ledger: propLineLedger,
   usage: publicUsageData,
+  injuries: nflInjuryReportCache,
 });
 app.use(propBoard.router);
 const propLineCapture = startPropLineCapture(

@@ -14,6 +14,10 @@ it and add a short line to "Completed (summary)"; add a dated review only when
 
 Recent passes, newest first. Details are in `decisions.md` and the dated reviews.
 
+- December 26 (betting review): games played without a catch now count as zero in prop grading and
+  the prop model, receiving overs no longer lean, the automatic weight refit is gone, props show
+  injury designations and why there is no lean, and Track results opens with a betting record. See
+  `decisions.md`.
 - December 26 (late season): Home plans for next week's empty spots, bids and drops account for the
   weeks left, trades stop at the deadline, and the playoff bracket and scores are shown. Old
   drafts, retired players, thin receptions leans and repeated schedule failures no longer clutter

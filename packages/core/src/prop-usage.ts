@@ -56,6 +56,58 @@ export function attachSnapShares(
     return snapShare === undefined ? row : { ...row, usage: { ...row.usage, snapShare } };
   });
 }
+/**
+ * The stats feed has no row for a receiver, tight end or back who played but recorded nothing.
+ * Skipping those games overstates part-time players and leaves their props ungraded, so each gets
+ * a row with zero catches. Only for games whose team already has stats: snap counts can arrive
+ * first, and a missing feed is not a zero.
+ */
+export function addScorelessGames(
+  rows: PlayerGameStats[],
+  snaps: Map<string, number>,
+  games: FootballGame[],
+): PlayerGameStats[] {
+  if (!snaps.size) return rows;
+  const byId = new Map(games.map((g) => [g.id, g]));
+  const present = new Set<string>();
+  const teamsWithStats = new Set<string>();
+  const players = new Map<string, PlayerGameStats | 'ambiguous'>();
+  for (const row of rows) {
+    const team = nflTeamKey(row.team);
+    present.add(snapKey(row.name, row.team, row.gameId));
+    teamsWithStats.add(`${team}:${row.gameId}`);
+    if (!['WR', 'TE', 'RB'].includes(footballPosition(row.position))) continue;
+    const key = `${playerNameKey(row.name)}:${team}`;
+    const known = players.get(key);
+    players.set(
+      key,
+      known === 'ambiguous' || (known && known.playerId !== row.playerId) ? 'ambiguous' : row,
+    );
+  }
+  const added: PlayerGameStats[] = [];
+  for (const [key, share] of snaps) {
+    if (!(share > 0) || present.has(key)) continue;
+    const split = key.lastIndexOf(':');
+    const player = players.get(key.slice(0, split));
+    const game = byId.get(key.slice(split + 1));
+    if (!player || player === 'ambiguous' || game?.seasonType !== 'REG') continue;
+    const team = nflTeamKey(player.team);
+    if (!teamsWithStats.has(`${team}:${game.id}`)) continue;
+    added.push({
+      playerId: player.playerId,
+      name: player.name,
+      position: player.position,
+      team: player.team,
+      opponent: nflTeamKey(game.home) === team ? game.away : game.home,
+      gameId: game.id,
+      season: game.season,
+      week: game.week,
+      seasonType: 'REG',
+      stats: { targets: 0, receptions: 0, receiving_yards: 0, receiving_tds: 0 },
+    });
+  }
+  return added.length ? [...rows, ...added] : rows;
+}
 export const snapKey = (name: string, team: string, gameId: string) =>
   `${playerNameKey(name)}:${nflTeamKey(team)}:${gameId}`;
 

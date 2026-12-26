@@ -4,6 +4,7 @@ import { LiveSportsbookPrices } from './LiveSportsbookPrices';
 import { PlayerPicker } from './PlayerPicker';
 import { LoadingStatus } from './LoadFeedback';
 import { PublishedProps } from './PublishedProps';
+import { formatKickoff } from './date-format';
 
 const PlayerPropResearch = lazy(() =>
   import('./PlayerPropResearch').then((m) => ({ default: m.PlayerPropResearch })),
@@ -23,6 +24,15 @@ const propStats: { value: FootballStatKey; label: string }[] = [
   { value: 'targets', label: 'Targets' },
   { value: 'receiving_tds', label: 'Receiving touchdowns' },
 ];
+
+/** Games by week, each in kickoff order. */
+export function gamesByWeek(games: AdviceOptions['games']) {
+  const weeks = new Map<number, AdviceOptions['games']>();
+  const start = (g: AdviceOptions['games'][number]) => g.kickoffAt ?? g.date;
+  for (const game of [...games].sort((a, b) => start(a).localeCompare(start(b))))
+    weeks.set(game.week, [...(weeks.get(game.week) ?? []), game]);
+  return [...weeks].sort(([a], [b]) => a - b);
+}
 
 type Setter<T> = (value: T) => void;
 
@@ -131,10 +141,15 @@ export function BetFields({
             }}
           >
             <option value="">Choose an upcoming game</option>
-            {options?.games.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.away} at {item.home} · {item.date} · Week {item.week}
-              </option>
+            {gamesByWeek(options?.games ?? []).map(([week, games]) => (
+              <optgroup key={week} label={`Week ${week}`}>
+                {games.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.away} at {item.home} ·{' '}
+                    {item.kickoffAt ? formatKickoff(item.kickoffAt) : item.date}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>
@@ -143,28 +158,14 @@ export function BetFields({
         <p>No upcoming regular-season games were found. Refresh public data later.</p>
       )}
       <div className="research-actions" role="group" aria-label="Betting markets">
-        <button
-          type="button"
-          className="small-button"
-          aria-pressed={betKind === 'player-prop'}
-          onClick={() => {
-            setBetKind('player-prop');
-            setSide('over');
-            setLine('');
-            setQuote(undefined);
-            changed();
-          }}
-        >
-          Player props
-        </button>
-        <button type="button" className="small-button" onClick={onExploreSignals}>
-          Explore market signals
-        </button>
         {onOpenProps && (
           <button type="button" className="small-button" onClick={onOpenProps}>
             Props board with projections
           </button>
         )}
+        <button type="button" className="small-button" onClick={onExploreSignals}>
+          Explore market signals
+        </button>
       </div>
       {betKind !== 'player-prop' && (
         <LiveSportsbookPrices

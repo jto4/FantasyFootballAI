@@ -6,11 +6,6 @@ import {
   buildPropBoard,
   preferredBookLines,
   defaultMarketWeight,
-  fitMarketWeight,
-  lineOnlyPropStats,
-  propModelSettings,
-  propModelStats,
-  type PropModelStat,
   gradePropLean,
   isUpcomingFootballGame,
   summarizePropLeans,
@@ -18,7 +13,13 @@ import {
   type PropLeanRecord,
   type PropLine,
 } from '@sidekick/core';
-import type { PublicFootballData, PublicPropLines, PublicUsageData } from '@sidekick/integrations';
+import {
+  adviceInjuryEvidence,
+  type NFLInjuryReportCache,
+  type PublicFootballData,
+  type PublicPropLines,
+  type PublicUsageData,
+} from '@sidekick/integrations';
 import { propModelFor } from './prop-model-runtime.js';
 import type { LocalStore } from './store.js';
 import type { PropLineLedger } from './prop-line-ledger.js';
@@ -91,29 +92,6 @@ export class PropLeanStore {
   }
 }
 
-function gradedForFit(records: PropLeanRecord[]) {
-  return records.flatMap((r) =>
-    r.result &&
-    r.result.outcome !== 'push' &&
-    r.modelMean !== undefined &&
-    (propModelStats as readonly string[]).includes(r.stat) &&
-    !lineOnlyPropStats.includes(r.stat)
-      ? [
-          {
-            line: r.line,
-            mean: r.modelMean,
-            stat: r.stat as PropModelStat,
-            over: r.result.actual > r.line,
-          },
-        ]
-      : [],
-  );
-}
-/** The model's weight against the line, refit from graded props once there are enough. */
-function marketWeightFromResults(records: PropLeanRecord[]) {
-  return fitMarketWeight(gradedForFit(records), propModelSettings);
-}
-
 /** The board's data could not be loaded; the route answers 502. */
 class PropBoardDataError extends Error {}
 
@@ -124,6 +102,8 @@ export function createPropBoard(deps: {
   leans: PropLeanStore;
   /** Snap counts and depth charts for the prop model; without them those features stay off. */
   usage?: Pick<PublicUsageData, 'get'>;
+  /** This week's injury report; without it no designation is shown. */
+  injuries?: Pick<NFLInjuryReportCache, 'get'>;
   /** Optional: every line the board fetches is also kept in the line ledger. */
   ledger?: PropLineLedger;
   now?: () => number;
@@ -131,6 +111,8 @@ export function createPropBoard(deps: {
   const router = Router();
   const now = deps.now ?? Date.now;
   const seasonNow = () => nflSeasonFor(now());
+  const modelFor = async (data: Awaited<ReturnType<typeof deps.data.get>>) =>
+    propModelFor(data, await deps.usage?.get(data.season).catch(() => undefined));
   function grade(stats: Parameters<typeof gradePropLean>[1]) {
     const at = new Date(now()).toISOString();
     for (const record of deps.leans.list()) {
@@ -155,7 +137,10 @@ export function createPropBoard(deps: {
       (g) => g.season === data.season && g.seasonType === 'REG' && isUpcomingFootballGame(g, at),
     );
     const week = Math.min(...upcoming.map((g) => g.week));
-    const games = upcoming.filter((g) => g.week === week).slice(0, 16);
+    const games = upcoming
+      .filter((g) => g.week === week)
+      .sort((a, b) => (a.kickoffAt ?? a.date).localeCompare(b.kickoffAt ?? b.date))
+      .slice(0, 16);
     const warnings: string[] = [];
     const lines: PropLine[] = [];
     let priced = false;
@@ -181,13 +166,33 @@ export function createPropBoard(deps: {
         'None of this week’s lines come from your chosen sportsbooks. Change them in Settings → Personalize.',
       );
     const league = deps.store.snapshot().leagues.find((l) => l.id === leagueId);
-    const model = propModelFor(data, await deps.usage?.get(data.season).catch(() => undefined));
-    const fitted = marketWeightFromResults(deps.leans.list());
+    const [model, injuries] = await Promise.all([
+      modelFor(data),
+      deps.injuries?.get(data.season).catch(() => undefined),
+    ]);
     const rows = buildPropBoard({
       lines: shown,
       games,
       minEdge: (prefs?.minEdgePoints ?? 0) / 100,
-      stats: data.players,
+      stats: model.rows,
+      status: (line, game, team) => {
+        const player = injuries && model.findPlayer(line.playerName, team, game);
+        if (!player) return undefined;
+        return adviceInjuryEvidence(
+          {
+            id: player.id,
+            name: line.playerName,
+            gsisId: player.id,
+            position: player.position,
+            nflTeam: player.team,
+          },
+          injuries,
+          data.season,
+          week,
+          at,
+          data.games,
+        ).status;
+      },
       week,
       predict: (line, game, team) =>
         model.predict({
@@ -196,7 +201,6 @@ export function createPropBoard(deps: {
           team,
           game,
           line: line.line,
-          marketWeight: fitted?.weight ?? defaultMarketWeight,
         }),
       ...(league
         ? {
@@ -247,7 +251,7 @@ export function createPropBoard(deps: {
       const previous = savedLeans.get(key);
       if (!previous || !sameLean(previous, record)) deps.leans.save(record);
     }
-    grade(data.players);
+    grade(model.rows);
     if (!games.length) warnings.push('No upcoming regular-season games were found.');
     return {
       season: data.season,
@@ -261,13 +265,9 @@ export function createPropBoard(deps: {
       })),
       rows,
       warnings,
-      record: summarizePropLeans(deps.leans.list()),
+      record: summarizePropLeans(deps.leans.list(), now()),
       ...(deps.ledger ? { ledger: deps.ledger.summary() } : {}),
-      model: {
-        marketWeight: fitted?.weight ?? defaultMarketWeight,
-        fitted: Boolean(fitted),
-        gradedForFit: gradedForFit(deps.leans.list()).length,
-      },
+      model: { marketWeight: defaultMarketWeight },
     };
   }
   router.get('/api/props/board', async (req, res) => {
@@ -297,13 +297,13 @@ export function createPropBoard(deps: {
   });
   router.get('/api/props/record', async (_req, res) => {
     try {
-      grade((await deps.data.get(seasonNow())).players);
+      grade((await modelFor(await deps.data.get(seasonNow()))).rows);
     } catch {
       // Grading waits for the next successful stats load; saved results still show.
     }
     const records = deps.leans.list();
     res.json({
-      record: summarizePropLeans(records),
+      record: summarizePropLeans(records, now()),
       recent: records.filter((r) => r.result).slice(0, 40),
     });
   });

@@ -1,4 +1,5 @@
 import {
+  addScorelessGames,
   attachSnapShares,
   buildPropModelLeague,
   nflTeamKey,
@@ -32,9 +33,14 @@ export function propModelFor(data: FootballDataSnapshot, usage?: UsageSnapshot):
 }
 
 function build(data: FootballDataSnapshot, usage?: UsageSnapshot) {
+  const snaps = usage?.snaps ?? new Map<string, number>();
   const rows = attachSnapShares(
-    data.players.filter((r) => r.seasonType === 'REG'),
-    usage?.snaps ?? new Map(),
+    addScorelessGames(
+      data.players.filter((r) => r.seasonType === 'REG'),
+      snaps,
+      data.games,
+    ),
+    snaps,
   );
   const byId = new Map<string, PlayerGameStats[]>();
   const byName = new Map<string, Set<string>>();
@@ -95,5 +101,6 @@ function build(data: FootballDataSnapshot, usage?: UsageSnapshot) {
       propUsageNorms,
     );
   };
-  return { league, findPlayer, predict };
+  /** `rows` are the regular-season game logs behind the model, scoreless games included. */
+  return { rows, league, findPlayer, predict };
 }

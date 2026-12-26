@@ -3,6 +3,7 @@ import type { FootballGame, PlayerGameStats } from './advice-types.js';
 import {
   buildPropBoard,
   gradePropLean,
+  leanHeldBack,
   summarizePropLeans,
   type PropLeanRecord,
 } from './prop-board.js';
@@ -62,7 +63,9 @@ it('joins lines with the model projection, this season’s log and fantasy owner
     average: 77.5,
     fantasyTeam: 'Horses',
   });
-  expect(row!.lean).toMatchObject({ side: 'over', strength: 'strong' });
+  // Receiving overs came out even, so a big model edge still shows no lean.
+  expect(row!.lean).toBeUndefined();
+  expect(row!.noLean).toBe('over');
 });
 
 it('takes the lean from the model’s chance against break-even and skips unpriced TD lines', () => {
@@ -82,11 +85,17 @@ it('takes the lean from the model’s chance against break-even and skips unpric
     games: [game],
     stats: [],
     week: 7,
-    predict: () => ({ mean: 1, median: 1, overChance: 0.62, sampleGames: 5 }),
+    predict: (l) => ({
+      mean: 1,
+      median: 1,
+      overChance: l.stat === 'receiving_yards' ? 0.38 : 0.62,
+      sampleGames: 5,
+    }),
   });
-  expect(rows[0]!.model).toMatchObject({ side: 'over', breakEven: 0.524, edge: 0.096 });
-  expect(rows[0]!.lean).toMatchObject({ side: 'over', strength: 'strong', score: 0.096 });
+  expect(rows[0]!.model).toMatchObject({ side: 'under', breakEven: 0.524, edge: 0.096 });
+  expect(rows[0]!.lean).toMatchObject({ side: 'under', strength: 'strong', score: 0.096 });
   expect(rows[1]!.lean).toBeUndefined();
+  expect(rows[1]!.noLean).toBe('price');
   // At −150 the over needs 60%, so 62% is only a slight lean.
   expect(rows[2]!.lean).toMatchObject({ strength: 'slight', score: 0.02 });
 });
@@ -109,8 +118,18 @@ it('asks more of a receiving-yards edge than of other stats', () => {
       week: 7,
       predict: () => ({ mean: 5, median: 5, overChance, sampleGames: 5 }),
     }).map((row) => row.lean?.side);
-  expect(rows(0.535)).toEqual([undefined, 'over']);
-  expect(rows(0.55)).toEqual(['over', 'over']);
+  expect(rows(0.465)).toEqual([undefined, 'under']);
+  expect(rows(0.45)).toEqual(['under', 'under']);
+});
+
+it('says why a lean is held back', () => {
+  const under = { stat: 'receptions' as const, side: 'under' as const, edge: 0.04, priced: false };
+  expect(leanHeldBack(under)).toBeUndefined();
+  expect(leanHeldBack({ ...under, status: 'Questionable' })).toBeUndefined();
+  expect(leanHeldBack({ ...under, status: 'Doubtful' })).toBe('status');
+  expect(leanHeldBack({ ...under, side: 'over' })).toBe('over');
+  expect(leanHeldBack({ ...under, edge: 0.005 })).toBe('thin');
+  expect(leanHeldBack({ ...under, minEdge: 0.05 })).toBe('thin');
 });
 
 it('grades a saved lean from the game’s stats and summarizes against break-even', () => {
@@ -149,6 +168,27 @@ it('grades a saved lean from the game’s stats and summarizes against break-eve
     // (0.6 − 1)² for the over that hit and (0.6 − 0)² for the over that missed.
     brier: 0.26,
     pricedGames: 2,
+  });
+  // Four days after kickoff an ungraded lean means the player sat out; it is no longer pending.
+  const late = summarizePropLeans(
+    [
+      { ...lean, kickoffAt: '2026-10-18T17:00:00Z' },
+      { ...lean, kickoffAt: '2026-10-25T17:00:00Z' },
+      {
+        ...lean,
+        side: 'under',
+        overChance: 0.4,
+        result: { actual: 10, outcome: 'win', gradedAt: 'x' },
+      },
+      { ...lean, result: { actual: 75, outcome: 'win', gradedAt: 'x' } },
+    ],
+    Date.parse('2026-10-26T00:00:00Z'),
+  );
+  expect(late).toMatchObject({
+    pending: 1,
+    didNotPlay: 1,
+    weeks: [6],
+    overall: { wins: 2 },
   });
   // Leans the model didn't price (the earlier gap method) are left out of the record.
   const unpriced: PropLeanRecord = { ...lean };

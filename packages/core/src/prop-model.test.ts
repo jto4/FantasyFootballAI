@@ -4,7 +4,6 @@ import {
   anchoredOverChance,
   buildPropModelLeague,
   defaultPropModelParams,
-  fitMarketWeight,
   modelMedian,
   predictProp,
   predictPropMean,
@@ -80,21 +79,11 @@ it('turns a mean into chances with count and ratio spreads', () => {
   expect(modelMedian(50, ratio)).toBe(50);
 });
 
-it('anchors to the line and refits the weight only with enough graded props', () => {
+it('anchors the model’s chance to the line', () => {
   const outcome = { kind: 'ratio' as const, quantiles: [0, 0.5, 1, 1.5, 2] };
   // The line sits at 0.75 of the mean, so the model says 62.5% over; a 25% weight gives 53.1%.
   expect(probabilityOver(75, 100, outcome)).toBeCloseTo(0.625);
   expect(anchoredOverChance(75, 100, outcome, 0.25)).toBeCloseTo(0.53125);
-  const graded = Array.from({ length: 600 }, (_, i) => ({
-    line: 75,
-    mean: 100,
-    stat: 'receiving_yards' as const,
-    over: i % 4 !== 0,
-  }));
-  // One week of leans is not enough: week 7's fit lost to the default on week 8.
-  expect(fitMarketWeight(graded.slice(0, 200), propModelSettings)).toBeUndefined();
-  // Overs hit 75% of the time, so trusting the model fully fits best.
-  expect(fitMarketWeight(graded, propModelSettings)?.weight).toBeGreaterThan(0.6);
 });
 
 it('declines to price players outside the fitted population', () => {

@@ -60,7 +60,7 @@ export function addPropEvidence(
           unit: '%',
           sourceIds: modelSources,
           sampleSize: prediction.sampleGames,
-          description: `The app’s own projection from recent production, snap share, depth chart, the betting total and spread, the opponent and home field; outcome spread fitted on 2025 games and checked on 2026 games it never saw. The line is treated as the market’s coin flip and the model claims only part of its disagreement, because books price role and injury news the model lacks. Not tested against historical sportsbook lines; graded going forward on the props board.`,
+          description: `The app’s own projection from recent production, snap share, depth chart, the betting total and spread, the opponent and home field; outcome spread fitted on 2025 games and checked on 2026 games it never saw. The line is treated as the market’s coin flip and the model claims only part of its disagreement, because books price role and injury news the model lacks. Against 2026 lines at an assumed −110, its receiving unders won 57% over weeks 1–16 and its receiving overs about 50%, so do not treat an over it likes as an edge.`,
         },
         {
           id: 'prop-model-fair-line',

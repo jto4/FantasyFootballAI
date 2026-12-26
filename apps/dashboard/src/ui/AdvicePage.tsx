@@ -37,6 +37,7 @@ import { TradeIdeasPanel, WaiverDayPanel } from './RosterMoves';
 import { PlayerPicker } from './PlayerPicker';
 import { AdvicePerformance } from './AdvicePerformance';
 import { AdviceJournal } from './AdviceJournal';
+import { BettingRecord } from './BettingRecord';
 import { DataReadiness } from './DataReadiness';
 import { confirmAction } from './ConfirmDialog';
 
@@ -1260,6 +1261,7 @@ export function AdvicePage({
         <section className="advice-research">
           <h2>Track results</h2>
           <p>Review saved forecasts and hypothetical outcomes.</p>
+          <BettingRecord />
           <AdviceJournal disabled={busy} />
           <AdvicePerformance disabled={busy} />
         </section>

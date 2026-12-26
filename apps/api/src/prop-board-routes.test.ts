@@ -57,17 +57,18 @@ it('builds the board for the next week, saves pre-kickoff leans, and grades fini
   const leans = new PropLeanStore(':memory:');
   const app = express();
   const propBoard = createPropBoard({
-    data: { get: async () => data },
+    // Each refresh loads a new snapshot; the model is cached per snapshot.
+    data: { get: async () => ({ ...data }) },
     props: {
       props: async (g) => ({
         gameId: g.id,
         lines: [
           {
-            id: `espn:${g.id}:1:receiving_yards:40.5`,
+            id: `espn:${g.id}:1:receiving_yards:140.5`,
             gameId: g.id,
             playerName: 'Fictional Receiver',
             stat: 'receiving_yards',
-            line: 40.5,
+            line: 140.5,
             sportsbook: 'DraftKings',
             source: 'espn',
             observedAt: '2026-10-23T00:00:00Z',
@@ -92,6 +93,28 @@ it('builds the board for the next week, saves pre-kickoff leans, and grades fini
         }) as ReturnType<LocalStore['snapshot']>,
     },
     leans,
+    injuries: {
+      get: async () => ({
+        retrievedAt: '2026-10-23T06:00:00Z',
+        sourceUrl: 'https://example.test/injuries.csv',
+        rows: [
+          {
+            gsisId: 'x',
+            season: 2026,
+            week: 7,
+            seasonType: 'REG' as const,
+            updatedAt: '2026-10-23T05:00:00Z',
+            team: 'SEA',
+            position: 'WR',
+            fullName: 'Fictional Receiver',
+            reportStatus: 'Questionable',
+            reportInjury: 'Knee',
+            practiceStatus: '',
+            practiceInjury: '',
+          },
+        ],
+      }),
+    },
     now: () => now,
   });
   app.use(propBoard.router);
@@ -113,10 +136,11 @@ it('builds the board for the next week, saves pre-kickoff leans, and grades fini
   expect(board.week).toBe(7);
   expect(board.rows[0]).toMatchObject({
     fantasyTeam: 'Horses',
-    model: { side: 'over' },
-    lean: { side: 'over' },
+    status: 'Questionable',
+    model: { side: 'under' },
+    lean: { side: 'under' },
   });
-  expect(board.model).toEqual({ marketWeight: 0.25, fitted: false, gradedForFit: 0 });
+  expect(board.model).toEqual({ marketWeight: 0.25 });
   expect(board.record.pending).toBe(1);
 
   // After the game, the stats arrive and the saved lean is graded.

@@ -25,9 +25,12 @@ type Board = {
   games: { id: string; label: string; kickoffAt?: string }[];
   rows: PropBoardRow[];
   warnings: string[];
-  model?: { marketWeight: number; fitted: boolean; gradedForFit: number };
+  model?: { marketWeight: number };
   record: {
     pending: number;
+    /** Leans on players who never took the field; books void those. */
+    didNotPlay?: number;
+    weeks?: number[];
     breakEven: number;
     brier?: number;
     pricedGames?: number;
@@ -65,6 +68,23 @@ const signed = (n?: number) => (n === undefined ? '—' : `${n > 0 ? '+' : ''}${
 const strengthOrder = { strong: 0, moderate: 1, slight: 2 };
 const tallyText = (t: Tally) =>
   `${t.wins}–${t.losses}${t.pushes ? `–${t.pushes}` : ''}${t.winRate !== undefined ? ` (${Math.round(t.winRate * 100)}%)` : ''}`;
+
+/** "7, 9–12" for the weeks a record covers. */
+export function weekRanges(weeks: number[]) {
+  const runs: [number, number][] = [];
+  for (const week of weeks) {
+    const last = runs.at(-1);
+    if (last && week === last[1] + 1) last[1] = week;
+    else runs.push([week, week]);
+  }
+  return runs.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(', ');
+}
+const noLeanText = {
+  over: 'No lean: overs like this haven’t paid',
+  price: 'No lean without a real price',
+  thin: 'No lean: too close to call',
+  status: 'No lean: may not play',
+};
 
 /**
  * Every published prop this week next to the app's own projection and the player's game log. Leans are
@@ -157,7 +177,17 @@ export function PropsBoard({
                   ? 'Ahead of that so far; keep watching before trusting it.'
                   : 'Not ahead of that; treat leans as conversation, not bets.'}
               {board.record.pending ? ` ${board.record.pending} still waiting on games.` : ''}
+              {board.record.didNotPlay
+                ? ` ${board.record.didNotPlay} didn’t count because the player didn’t play.`
+                : ''}
             </span>
+            {board.record.weeks && board.record.weeks.length > 0 && (
+              <span>
+                Covers {board.record.weeks.length === 1 ? 'week' : 'weeks'}{' '}
+                {weekRanges(board.record.weeks)}; leans are only saved while the app is running.
+                Receiving overs no longer lean, so new ones are unders.
+              </span>
+            )}
             {board.record.bySide && (
               <span>
                 Overs {tallyText(board.record.bySide.over)} · unders{' '}
@@ -174,10 +204,10 @@ export function PropsBoard({
                   ? `Its over/under chances score ${board.record.brier} over ${board.record.pricedGames} graded props (0.25 is a coin flip; lower is better). `
                   : ''}
                 {board.model
-                  ? `It moves ${Math.round(board.model.marketWeight * 100)}% of the way from the sportsbook line toward its own projection${board.model.fitted ? `, a share fitted on ${board.model.gradedForFit} graded props.` : ` until 500 props are graded (${board.model.gradedForFit} so far).`}`
+                  ? `It moves ${Math.round(board.model.marketWeight * 100)}% of the way from the sportsbook line toward its own projection. Larger shares scored no better across 3,700 receiving props.`
                   : ''}{' '}
                 Rushing, carries and quarterback volume props show no lean: the sportsbook line has
-                beaten our model on those.
+                beaten our model on those. Receiving overs show none either: they came out even.
               </span>
             </details>
           </div>
@@ -290,7 +320,9 @@ export function PropsBoard({
                   <td>
                     <strong>{r.playerName}</strong>
                     <small>
-                      {r.team ?? ''} · {r.matchup}
+                      {r.team ? `${r.team} · ` : ''}
+                      {r.matchup}
+                      {r.status && <span className="fantasy-chip">{r.status}</span>}
                       {r.fantasyTeam && (
                         <span
                           className={`fantasy-chip${r.fantasyTeam === myTeamName ? ' mine' : ''}`}
@@ -348,14 +380,21 @@ export function PropsBoard({
                         {r.lean ? (
                           <span className={`lean-chip ${r.lean.strength}`}>
                             {r.lean.side === 'over' ? 'Over' : 'Under'} · {r.lean.strength}{' '}
-                            <span className="lean-edge">+{num(r.lean.score * 100)} pts</span>
+                            <span
+                              className="lean-edge"
+                              title="Our chance minus the chance needed to break even"
+                            >
+                              {num(r.lean.score * 100)}% edge
+                            </span>
                           </span>
                         ) : (
-                          <small>No lean{r.model.edge > 0 ? ' without a real price' : ''}</small>
+                          <small>{r.noLean ? noLeanText[r.noLean] : 'No lean'}</small>
                         )}
                       </>
                     ) : (
-                      <small>No model view</small>
+                      <small>
+                        {r.recent.length < 3 ? 'Too few games to judge' : 'Role too small to judge'}
+                      </small>
                     )}
                   </td>
                   <td>
@@ -408,19 +447,23 @@ export function PropsBoard({
         <p>
           Sportsbooks know things it doesn’t, like role changes and late injury news, so the line is
           treated as a coin flip and the model may claim only part of its disagreement. A lean needs
-          the model’s chance to clear break-even (52.4% at −110), and receiving yards needs two
-          extra points because thinner edges there lost money. Touchdown and interception lines are
-          often priced far from −110, so they get no lean without a real price.
+          the model’s chance to clear break-even (52.4% at −110) by one point for receptions and two
+          for receiving yards, because thinner edges didn’t pay. Receiving props only lean under.
+          Touchdown and interception lines are often priced far from −110, so they get no lean
+          without a real price.
         </p>
         <p>
           Each lean is saved before kickoff and graded after the game. Lines can move, and the
-          record uses the line seen last before kickoff.
+          record uses the line seen last before kickoff. A player who plays but catches nothing
+          counts as zero. Two leans on the same player finished the same way about 80% of the time,
+          so treat them as one opinion, not two.
         </p>
         <p>
           <strong>A longer test is less flattering than the record above.</strong> Rebuilt for weeks
-          1–16 of 2026, reception leans were right 56% of the time (484–379) and receiving-yard
-          leans under today’s rule 58% (153–110). That rule was picked with those same games in
-          view, and real prices were not available, so neither is proof of an edge.
+          1–16 of 2026, unders under today’s rules were right 57% of the time (257–191): 54% in the
+          first half of the season and 62% in the second. Overs were right half the time. The rules
+          were picked with those same games in view, and real prices were not available, so this is
+          not proof of an edge.
         </p>
       </details>
     </section>
