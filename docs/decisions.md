@@ -943,3 +943,11 @@ with players who played and scored nothing included in the results:
 - The stat settings were fitted without these games and were not refit; include them in the
   after-season refit. Earlier error figures in this file leave scoreless games out, so they are
   not comparable with these.
+
+## Toss-up lineup swaps (December 26, 2026)
+
+Home no longer presents swaps that gain less than one point in total as advice. In weeks 2–16 of
+2026 the higher-projected of two flex-eligible players won 51.5% of pairs under half a point apart,
+53.7% at 0.5–1 point and 56.0% at 1–1.5. The lineup check still lists the toss-up, and the owner can
+still make the swap. The top card then goes to a spot nobody healthy can fill next week, ahead of a
+pickup for this week.

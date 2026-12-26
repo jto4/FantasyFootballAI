@@ -1,7 +1,13 @@
 import { record, type LiveMatchup } from '@sidekick/core';
 import { PlayerName } from './PlayerCard';
 import { useApi } from './hooks/useApi';
-import { points, roundText, type MatchupSide, type WeeklyBriefing } from './weekly-briefing';
+import {
+  isTossUp,
+  points,
+  roundText,
+  type MatchupSide,
+  type WeeklyBriefing,
+} from './weekly-briefing';
 
 type LiveReport = { matchupWeek?: number; matchup?: LiveMatchup };
 const isLiveReport = (x: unknown): x is LiveReport =>
@@ -139,7 +145,7 @@ export function MatchupCard({
           </small>
         </div>
       )}
-      {!underway && matchup.ifFixed && (
+      {!underway && matchup.ifFixed && !isTossUp(briefing.lineup.changes) && (
         <p className="matchup-fixed">
           With the suggested lineup: <strong>{points(matchup.ifFixed.projected)}</strong> projected,{' '}
           <strong>{Math.round(matchup.ifFixed.winProbability * 100)}%</strong> {round.chance}.

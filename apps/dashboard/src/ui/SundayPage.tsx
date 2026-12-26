@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
 import { playerNameKey, record, type LeagueConnection, type LiveMatchup } from '@sidekick/core';
 import { requestJson } from './api-client';
-import { isWeeklyBriefing, points, roundText, type WeeklyBriefing } from './weekly-briefing';
+import {
+  isTossUp,
+  isWeeklyBriefing,
+  points,
+  roundText,
+  type WeeklyBriefing,
+} from './weekly-briefing';
 import { readTeamSelections } from './team-selection';
 import { LoadingStatus } from './LoadFeedback';
 import { platformName } from './platform-name';
@@ -137,9 +143,10 @@ export function SundayPage({
               const chanceText =
                 chance !== undefined ? `${Math.round(chance * 100)}% ${outcome}` : '';
               const flags = [
-                ...(day.briefing?.lineup.changes ?? []).map(
-                  (c) => `Start ${c.start.name}${c.bench ? ` over ${c.bench.name}` : ''}`,
-                ),
+                ...(day.briefing && !isTossUp(day.briefing.lineup.changes)
+                  ? day.briefing.lineup.changes
+                  : []
+                ).map((c) => `Start ${c.start.name}${c.bench ? ` over ${c.bench.name}` : ''}`),
                 ...(day.briefing?.availability ?? [])
                   .filter(
                     (a) =>

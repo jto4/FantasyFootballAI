@@ -140,6 +140,18 @@ export function isWeeklyBriefing(value: unknown): value is WeeklyBriefing {
 
 export const points = (value: number) => value.toFixed(1);
 
+type LineupChange = WeeklyBriefing['lineup']['changes'][number];
+export const swapGain = (change: LineupChange) => change.start.points - (change.bench?.points ?? 0);
+
+/**
+ * Whether the suggested swaps together gain less than a point. In weeks 2–16 of 2026 the player
+ * projected that little ahead outscored the other only 52–54% of the time, so it is not advice.
+ * A benched player with no estimate (Out, on bye) counts as zero, so replacing him never is one.
+ */
+export function isTossUp(changes: LineupChange[]) {
+  return changes.length > 0 && changes.reduce((sum, change) => sum + swapGain(change), 0) < 1;
+}
+
 /** A round over several weeks is not settled until its last one, so its win chance is a lead. */
 export function roundText(week: number, roundWeeks: number[] | undefined) {
   const last = roundWeeks?.at(-1);

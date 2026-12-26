@@ -1,4 +1,5 @@
 import type { WeeklyBriefing } from '../ui/weekly-briefing';
+import type { WeekAhead } from '../ui/WeekAheadCard';
 
 /** Fictional data only. */
 export const briefingFixture: WeeklyBriefing = {
@@ -351,4 +352,29 @@ export const underwayBriefingFixture: WeeklyBriefing = {
     },
     opponent: { ...briefingFixture.matchup!.opponent, points: 0 },
   },
+};
+
+/** A swap worth 0.1 points, which Home must not present as advice. */
+export const tossUpBriefingFixture: WeeklyBriefing = {
+  ...briefingFixture,
+  lineup: {
+    ...briefingFixture.lineup,
+    changes: [
+      {
+        slot: 'FLEX',
+        start: { id: 'p9', name: 'Fictional Flex Back', points: 7.4 },
+        bench: { id: 'p3', name: 'Fictional Receiver Two', points: 7.3 },
+      },
+    ],
+  },
+};
+export const weekAheadFixture: WeekAhead = {
+  week: 9,
+  holes: [
+    {
+      slot: 'TE',
+      unavailable: [{ id: 'p4', name: 'Fictional Tight End', reason: 'Injured Reserve' }],
+      pickups: [{ id: 'f1', name: 'Fictional Free Agent', position: 'TE', projected: 7.8 }],
+    },
+  ],
 };

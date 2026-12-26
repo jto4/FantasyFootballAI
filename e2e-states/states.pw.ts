@@ -18,6 +18,8 @@ const states: [name: string, ready?: string][] = [
   ['home-failed', 'Couldn’t finish checking your lineup'],
   ['home-alert', 'is inactive today'],
   ['home-clear', 'You’re set'],
+  ['home-gap', 'Find a tight end for week 9'],
+  ['home-toss-up', 'You’re set'],
   ['watchlist', 'Fictional Injured'],
   ['watchlist-empty', 'Add players'],
   ['matchup', 'chance you win'],

@@ -18,7 +18,15 @@ import { DynastyPage } from '../ui/DynastyPage';
 import type { LeagueConnection } from '@sidekick/core';
 import { initializeTheme } from '../ui/theme';
 import type { WeeklyBriefing } from '../ui/weekly-briefing';
-import { alertsFixture, briefingFixture, stubApi, underwayBriefingFixture } from './fixtures';
+import type { WeekAhead } from '../ui/WeekAheadCard';
+import {
+  alertsFixture,
+  briefingFixture,
+  stubApi,
+  tossUpBriefingFixture,
+  underwayBriefingFixture,
+  weekAheadFixture,
+} from './fixtures';
 
 /*
  * Development-only gallery of UI states that are hard to reach in the live app: errors, slow
@@ -55,12 +63,18 @@ function State({ name, title, children }: { name: string; title: string; childre
 }
 
 function Gallery() {
-  const home = (leagueId: string, briefing?: WeeklyBriefing, briefingError?: unknown) => (
+  const home = (
+    leagueId: string,
+    briefing?: WeeklyBriefing,
+    briefingError?: unknown,
+    weekAhead?: WeekAhead,
+  ) => (
     <NextUpCard
       leagueId={leagueId}
       teamId="team"
       briefing={briefing}
       briefingError={briefingError}
+      weekAhead={weekAhead}
       onRetryBriefing={noop}
       stale={false}
       onAdvice={noop}
@@ -169,6 +183,12 @@ function Gallery() {
           lineup: { ...briefingFixture.lineup, changes: [] },
           waivers: [],
         })}
+      </State>
+      <State name="home-gap" title="Only a toss-up swap this week, but a gap next week">
+        {home('gap', tossUpBriefingFixture, undefined, weekAheadFixture)}
+      </State>
+      <State name="home-toss-up" title="Only a toss-up swap: not advice">
+        {home('toss-up', tossUpBriefingFixture)}
       </State>
       <h2>Watchlist</h2>
       <State name="watchlist" title="Watched players with projections and status">

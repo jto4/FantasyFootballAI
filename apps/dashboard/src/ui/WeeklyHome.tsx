@@ -12,7 +12,7 @@ import {
   type LeagueConnection,
 } from '@sidekick/core';
 import { formatDateTime, formatTime } from './date-format';
-import { isWeeklyBriefing, points, type WeeklyBriefing } from './weekly-briefing';
+import { isTossUp, isWeeklyBriefing, points, type WeeklyBriefing } from './weekly-briefing';
 import { MatchupCard } from './MatchupCard';
 import {
   bidShare,
@@ -22,7 +22,8 @@ import {
   playoffBracketName,
   seasonWeeksLeft,
 } from '@sidekick/core';
-import { WeekAheadCard } from './WeekAheadCard';
+import { WeekAheadCard, isWeekAhead } from './WeekAheadCard';
+import { useApi } from './hooks/useApi';
 import { readVisit, saveVisit, visitChanges, visitDigest } from './visit-changes';
 import { WatchlistCard } from './WatchlistCard';
 import { MoveReview, RecentMoves, type MoveRequest } from './MoveReview';
@@ -113,6 +114,16 @@ export function WeeklyHome({
         });
     return () => controller.abort();
   }, [league?.id, league?.lastSyncedAt, teamId]);
+  // Waits for the briefing, which loads the same data first. An extra look ahead: on failure Home
+  // simply leaves it out.
+  const weekAhead = useApi(
+    briefing && league && teamId
+      ? `/api/advice/week-ahead?${new URLSearchParams({ league: league.id, team: teamId })}`
+      : undefined,
+    isWeekAhead,
+    { timeoutMs: 60_000, revision: Date.parse(league?.lastSyncedAt ?? '') || 0 },
+  );
+  const tossUp = isTossUp(briefing?.lineup.changes ?? []);
   const team = league?.teams.find((t) => t.id === teamId);
   const cards = orderedHomeCards(settings.preferences);
   const freshness = league
@@ -213,6 +224,8 @@ export function WeeklyHome({
                       teamId={teamId}
                       briefing={briefing}
                       briefingError={briefingError}
+                      weekAhead={weekAhead.data}
+                      weekAheadPending={!weekAhead.data && !weekAhead.error}
                       onRetryBriefing={() => setBriefingAttempt((n) => n + 1)}
                       stale={freshness === 'stale'}
                       onAdvice={onAdvice}
@@ -251,14 +264,7 @@ export function WeeklyHome({
             case 'week-summary':
               return team ? (
                 <Fragment key={card.id}>
-                  {/* Waits for the briefing, which loads the same data first. */}
-                  {briefing && teamId && (
-                    <WeekAheadCard
-                      leagueId={league.id}
-                      teamId={teamId}
-                      revision={league.lastSyncedAt}
-                    />
-                  )}
+                  {briefing && <WeekAheadCard data={weekAhead.data} />}
                   <div className="weekly-home-grid">
                     <article id="lineup-check" tabIndex={-1}>
                       <h3>Lineup check</h3>
@@ -268,6 +274,26 @@ export function WeeklyHome({
                           Swaps would be about players you may no longer have, so none are suggested
                           until you update the league.
                         </p>
+                      ) : briefing && tossUp ? (
+                        <>
+                          <p className="weekly-answer">
+                            <strong>Your lineup looks set.</strong>
+                          </p>
+                          {briefing.lineup.changes.map(({ start, bench }) => (
+                            <p key={start.id}>
+                              Toss-up: <PlayerName id={start.id} name={start.name} /> (
+                              {points(start.points)})
+                              {bench ? (
+                                <>
+                                  {' '}
+                                  or <PlayerName id={bench.id} name={bench.name} />
+                                  {bench.points !== undefined ? ` (${points(bench.points)})` : ''}
+                                </>
+                              ) : null}
+                              . Too close to call, so go with your gut.
+                            </p>
+                          ))}
+                        </>
                       ) : briefing?.lineup.changes.length ? (
                         <ul className="weekly-answer">
                           {briefing.lineup.changes.map((change) => (
@@ -313,10 +339,10 @@ export function WeeklyHome({
                           <>
                             <button
                               type="button"
-                              className="primary-button"
+                              className={tossUp ? 'small-button' : 'primary-button'}
                               onClick={() => setReviewing(true)}
                             >
-                              Review this move
+                              {tossUp ? 'Review the swap' : 'Review this move'}
                             </button>
                             <a
                               className="text-button"

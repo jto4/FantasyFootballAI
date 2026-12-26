@@ -1,12 +1,11 @@
 import { record, type WeekAheadHole } from '@sidekick/core';
-import { useApi } from './hooks/useApi';
 import { PlayerName } from './PlayerCard';
 import { lineupSlotName } from './lineup-slot';
 import { points } from './weekly-briefing';
 
-type WeekAhead = { week?: number; finalWeek?: boolean; holes: WeekAheadHole[] };
+export type WeekAhead = { week?: number; finalWeek?: boolean; holes: WeekAheadHole[] };
 const named = (x: unknown) => record(x) && typeof x.id === 'string' && typeof x.name === 'string';
-const isWeekAhead = (x: unknown): x is WeekAhead =>
+export const isWeekAhead = (x: unknown): x is WeekAhead =>
   record(x) &&
   (x.week === undefined || Number.isInteger(x.week)) &&
   Array.isArray(x.holes) &&
@@ -22,24 +21,15 @@ const isWeekAhead = (x: unknown): x is WeekAhead =>
   );
 
 /** Warns about starting spots next week that nobody healthy on the roster can fill. */
-export function WeekAheadCard({
-  leagueId,
-  teamId,
-  revision,
-}: {
-  leagueId: string;
-  teamId: string;
-  revision?: string | undefined;
-}) {
-  // An extra look ahead: on failure Home simply leaves it out.
-  const { data } = useApi(
-    `/api/advice/week-ahead?${new URLSearchParams({ league: leagueId, team: teamId })}`,
-    isWeekAhead,
-    { timeoutMs: 60_000, revision: Date.parse(revision ?? '') || 0 },
-  );
+export function WeekAheadCard({ data }: { data: WeekAhead | undefined }) {
   if (!data?.week || !data.holes.length) return null;
   return (
-    <section className="week-ahead" aria-labelledby="week-ahead-title">
+    <section
+      id="week-ahead"
+      tabIndex={-1}
+      className="week-ahead"
+      aria-labelledby="week-ahead-title"
+    >
       <h3 id="week-ahead-title">
         Plan for week {data.week}
         {data.finalWeek ? ', your last week' : ''}

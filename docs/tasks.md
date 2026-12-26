@@ -14,6 +14,8 @@ it and add a short line to "Completed (summary)"; add a dated review only when
 
 Recent passes, newest first. Details are in `decisions.md` and the dated reviews.
 
+- December 26 (Home): swaps worth under a point are toss-ups, not the top card; a gap next week goes
+  there instead. See `decisions.md`.
 - December 26 (projections): games played without a stat count as zero in weekly projections too
   (5.38 → 5.34 average error; 4.66 → 4.47 for players who had one). See `decisions.md`.
 - December 26 (betting review): games played without a catch now count as zero in prop grading and
