@@ -12,7 +12,7 @@ import {
   type PropModelSettings,
   type PropUsageNorms,
 } from './prop-model.js';
-import { attachSnapShares, propDepth, type DepthEntry } from './prop-usage.js';
+import { addScorelessGames, attachSnapShares, propDepth, type DepthEntry } from './prop-usage.js';
 
 export interface UsageInput {
   snaps: Map<string, number>;
@@ -140,9 +140,14 @@ export function projectionContext(
 ): ProjectionContext {
   const hit = contexts.get(data);
   if (hit && hit.usage === usage) return hit.value;
+  const snaps = usage?.snaps ?? new Map<string, number>();
   const rows = attachSnapShares(
-    data.players.filter((r) => r.seasonType === 'REG'),
-    usage?.snaps ?? new Map(),
+    addScorelessGames(
+      data.players.filter((r) => r.seasonType === 'REG'),
+      snaps,
+      data.games,
+    ),
+    snaps,
   );
   const byPlayer = new Map<string, PlayerGameStats[]>();
   const byTeamGame = new Map<string, PlayerGameStats[]>();

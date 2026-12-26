@@ -919,8 +919,7 @@ Tested on 3,700 receiving props rebuilt for weeks 1–16 of 2026 at an assumed �
   target. Those leans were never graded and those games were missing from his history. Snap counts
   now supply a zero (`addScorelessGames`), only once his team's stats are in. Counting them took
   overs from 57.4% to 52.7%; unders were unchanged at 58%. In the model they cut receiving-yards
-  bias from +1.25 to +0.55 and average error from 24.91 to 24.72. Fantasy projections do not use
-  this yet.
+  bias from +1.25 to +0.55 and average error from 24.91 to 24.72.
 - **Receiving overs get no lean.** They went 45–44 and 40–39 in the two halves of the season, apart
   from 1.5-catch lines, whose overs hit 54.5% whatever the model says and are rarely priced at −110.
   Unders went 150–125 and 107–66. Chosen after seeing these weeks, so not proof of an edge.
@@ -931,3 +930,16 @@ Tested on 3,700 receiving props rebuilt for weeks 1–16 of 2026 at an assumed �
 - **Record.** Leans still ungraded four days after kickoff count as not played, not as waiting. The
   page names the weeks covered. It does not show the record under today’s rules (86–36), because
   the rules were picked on those weeks.
+
+## Scoreless games in fantasy projections (December 26, 2026)
+
+Weekly projections now count the same zeros. Tested on weeks 2–16 of 2026 under Afton's scoring,
+with players who played and scored nothing included in the results:
+
+- Players projected for 5 or more (2,402 games): average error 5.38 → 5.34 without prop lines, better
+  in weeks 2–8 (5.42 → 5.40) and 9–16 (5.33 → 5.28). With prop lines, 5.33 → 5.31.
+- Players with a scoreless game in their history: 4.66 → 4.47, and the overestimate fell from 0.83
+  to 0.33 points. Ordering at RB, WR and TE went from 65.0% to 65.5%. Quarterbacks are unchanged.
+- The stat settings were fitted without these games and were not refit; include them in the
+  after-season refit. Earlier error figures in this file leave scoreless games out, so they are
+  not comparable with these.

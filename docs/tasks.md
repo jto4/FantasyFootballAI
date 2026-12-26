@@ -14,6 +14,8 @@ it and add a short line to "Completed (summary)"; add a dated review only when
 
 Recent passes, newest first. Details are in `decisions.md` and the dated reviews.
 
+- December 26 (projections): games played without a stat count as zero in weekly projections too
+  (5.38 → 5.34 average error; 4.66 → 4.47 for players who had one). See `decisions.md`.
 - December 26 (betting review): games played without a catch now count as zero in prop grading and
   the prop model, receiving overs no longer lean, the automatic weight refit is gone, props show
   injury designations and why there is no lean, and Track results opens with a betting record. See
@@ -147,7 +149,7 @@ Recent passes, newest first. Details are in `decisions.md` and the dated reviews
 - [ ] Each week, run `scripts/research/prop-line-review.mjs` on the saved lines. Rushing and quarterback volume props have no leans for now; retest them after a rushing model change, and if receiving props' Brier score stops being below 0.25 over several weeks, take them to weight 0 too.
 - [ ] Before any public release, review data licences: CC BY-SA sources and Pro Football Reference terms for snap counts.
 - [ ] Retest the discount for teammates of a replaced quarterback once 2026 has more cases (tight ends fell about 25% in both seasons, on 16 games).
-- [ ] Re-run `node scripts/research/prop-model-backtest.mjs out.json --emit packages/core/src/prop-model-settings.ts` after the season to refit with a full 2026.
+- [ ] Re-run `node scripts/research/prop-model-backtest.mjs out.json --emit packages/core/src/prop-model-settings.ts` after the season to refit with a full 2026. Add scoreless games (`addScorelessGames`) to its training rows first.
 - [ ] Measure chat answer quality and speed on each AI connection with a fixed question set; Codex rounds take tens of seconds each.
 
 ### Product pass — October 21, 2026

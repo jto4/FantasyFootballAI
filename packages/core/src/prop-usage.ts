@@ -1,5 +1,6 @@
 import { footballPosition, nflTeamKey, playerNameKey } from './advice-math.js';
 import type { FootballGame, PlayerGameStats } from './advice-types.js';
+import { modelStats } from './prop-model.js';
 
 /** One depth-chart listing: dated snapshots (`at`) or a weekly chart (`season` + `week`). */
 export interface DepthEntry {
@@ -59,7 +60,7 @@ export function attachSnapShares(
 /**
  * The stats feed has no row for a receiver, tight end or back who played but recorded nothing.
  * Skipping those games overstates part-time players and leaves their props ungraded, so each gets
- * a row with zero catches. Only for games whose team already has stats: snap counts can arrive
+ * a row of zeros. Only for games whose team already has stats: snap counts can arrive
  * first, and a missing feed is not a zero.
  */
 export function addScorelessGames(
@@ -103,7 +104,7 @@ export function addScorelessGames(
       season: game.season,
       week: game.week,
       seasonType: 'REG',
-      stats: { targets: 0, receptions: 0, receiving_yards: 0, receiving_tds: 0 },
+      stats: { targets: 0, ...Object.fromEntries(modelStats.map((stat) => [stat, 0])) },
     });
   }
   return added.length ? [...rows, ...added] : rows;

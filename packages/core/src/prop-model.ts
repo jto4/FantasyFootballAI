@@ -28,7 +28,7 @@ export const fantasyExtraStats = [
   'receiving_2pt_conversions',
 ] as const satisfies readonly FootballStatKey[];
 export type ModelStat = PropModelStat | (typeof fantasyExtraStats)[number];
-const modelStats: readonly ModelStat[] = [...propModelStats, ...fantasyExtraStats];
+export const modelStats: readonly ModelStat[] = [...propModelStats, ...fantasyExtraStats];
 
 /** Tunable settings for one stat; fitted offline (scripts/research/prop-model-backtest.mjs). */
 export interface PropModelParams {

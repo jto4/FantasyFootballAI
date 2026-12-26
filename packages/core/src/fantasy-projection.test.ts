@@ -18,6 +18,7 @@ import {
   type PlayerPropLines,
 } from './fantasy-projection.js';
 import { propModelSettings } from './prop-model-settings.js';
+import { snapKey } from './prop-usage.js';
 
 const game = (week: number, extra: Partial<FootballGame> = {}): FootballGame => ({
   id: `2026_0${week}_LA_SEA`,
@@ -80,6 +81,33 @@ it('projects every scoring stat and scores it with the league’s own rules', ()
   ).toBeUndefined();
   expect(teamGame(games, 2026, 4, 'LA')?.id).toBe(games[3]!.id);
   expect(teamGame(games, 2026, 5, 'LA')).toBeUndefined();
+});
+
+it('lowers a receiver who played a game without a catch', () => {
+  const history = [receiver(1, 60), receiver(2, 80), receiver(3, 70)];
+  const teammate = { ...receiver(4, 40), playerId: '00-0000002', name: 'Fictional Teammate' };
+  const players = [...history, teammate];
+  const later = [...games, game(5)];
+  const points = (snaps: Map<string, number>) => {
+    const context = projectionContext({ players, games: later }, { snaps, depth: new Map() });
+    return projectFantasyPoints(
+      halfPpr,
+      {
+        position: 'WR',
+        team: 'SEA',
+        game: later[4]!,
+        history: context.byPlayer.get('00-0000001')!,
+        playerId: '00-0000001',
+      },
+      context,
+      propModelSettings,
+    )!;
+  };
+  const without = points(new Map());
+  const counted = points(new Map([[snapKey('Fictional Receiver', 'SEA', games[3]!.id), 0.5]]));
+  expect(without.sampleGames).toBe(3);
+  expect(counted.sampleGames).toBe(4);
+  expect(counted.points).toBeLessThan(without.points);
 });
 
 it('projects kickers and defenses from scored history and the betting total', () => {
