@@ -17,6 +17,7 @@ it('lists ready drafts with a copy shortcut and renders nothing without drafts',
       drafts={[draft, { ...draft, id: 'r0', createdAt: '2026-10-20T12:00:00Z' }]}
       onReview={() => undefined}
       onLibrary={() => undefined}
+      now={Date.parse('2026-10-22T12:00:00Z')}
     />,
   );
   expect(markup).toContain('Your report is ready');
@@ -24,6 +25,17 @@ it('lists ready drafts with a copy shortcut and renders nothing without drafts',
   expect(markup).toContain('Week 7 Power Rankings');
   expect(markup).toContain('Copy for group chat');
   expect(markup).toContain('Review your drafts');
+  // A week later the same report is about games already played.
+  expect(
+    renderToStaticMarkup(
+      <ReadyDrafts
+        drafts={[draft]}
+        onReview={() => undefined}
+        onLibrary={() => undefined}
+        now={Date.parse('2026-10-29T12:00:00Z')}
+      />,
+    ),
+  ).toBe('');
   expect(
     renderToStaticMarkup(
       <ReadyDrafts drafts={[]} onReview={() => undefined} onLibrary={() => undefined} />,

@@ -11,10 +11,18 @@ import {
   type AppSettings,
   type LeagueConnection,
 } from '@sidekick/core';
-import { formatDateTime } from './date-format';
+import { formatDateTime, formatTime } from './date-format';
 import { isWeeklyBriefing, points, type WeeklyBriefing } from './weekly-briefing';
 import { MatchupCard } from './MatchupCard';
-import { faabBid, regularWeeksLeft } from '@sidekick/core';
+import {
+  bidShare,
+  faabBid,
+  passedTradeDeadline,
+  pickupWeeksLeft,
+  playoffBracketName,
+  seasonWeeksLeft,
+} from '@sidekick/core';
+import { WeekAheadCard } from './WeekAheadCard';
 import { readVisit, saveVisit, visitChanges, visitDigest } from './visit-changes';
 import { WatchlistCard } from './WatchlistCard';
 import { MoveReview, RecentMoves, type MoveRequest } from './MoveReview';
@@ -155,6 +163,12 @@ export function WeeklyHome({
   const nextUpShown = cards.some((card) => card.id === 'next-up' && card.visible);
   // Before a league exists the setup card below is the one next step; a second prompt here repeated it.
   if (!league) return null;
+  const tradesClosed = passedTradeDeadline(league, Date.now());
+  const weeksLeft = week === undefined ? undefined : seasonWeeksLeft(league, week);
+  const bidRule =
+    weeksLeft !== undefined && bidShare(weeksLeft) > 0.01
+      ? `Bids are a rule of thumb: about ${Math.round(bidShare(weeksLeft) * 100)}% of what is left per point he adds. That is more than earlier in the season, because money left over at the end is worth nothing.`
+      : 'Bids are a rule of thumb: about 1% of what is left per point he adds over the rest of the regular season.';
   return (
     <section className="weekly-home" aria-labelledby="weekly-home-title">
       <div className="weekly-home-heading">
@@ -217,6 +231,11 @@ export function WeeklyHome({
                       briefing={briefing}
                       leagueId={league.id}
                       teamId={teamId}
+                      bracket={
+                        teamId && briefing.matchup
+                          ? playoffBracketName(league, teamId, briefing.matchup.week)
+                          : undefined
+                      }
                       {...(onLive ? { onLive } : {})}
                     />
                   )}
@@ -232,6 +251,14 @@ export function WeeklyHome({
             case 'week-summary':
               return team ? (
                 <Fragment key={card.id}>
+                  {/* Waits for the briefing, which loads the same data first. */}
+                  {briefing && teamId && (
+                    <WeekAheadCard
+                      leagueId={league.id}
+                      teamId={teamId}
+                      revision={league.lastSyncedAt}
+                    />
+                  )}
                   <div className="weekly-home-grid">
                     <article id="lineup-check" tabIndex={-1}>
                       <h3>Lineup check</h3>
@@ -369,7 +396,7 @@ export function WeeklyHome({
                       </small>
                     </article>
                     <article>
-                      <h3>Waivers and trades</h3>
+                      <h3>{tradesClosed ? 'Waivers' : 'Waivers and trades'}</h3>
                       {briefing?.waivers.length ? (
                         <ul className="weekly-answer">
                           {briefing.waivers.map((w) => {
@@ -377,7 +404,8 @@ export function WeeklyHome({
                               team?.faabRemaining !== undefined
                                 ? faabBid({
                                     gain: w.gain,
-                                    weeksLeft: regularWeeksLeft(league, briefing.week),
+                                    weeksLeft: pickupWeeksLeft(league, briefing.week),
+                                    seasonWeeks: seasonWeeksLeft(league, briefing.week),
                                     remaining: team.faabRemaining,
                                   })
                                 : undefined;
@@ -402,14 +430,15 @@ export function WeeklyHome({
                         {briefing?.rosterWeeksBehind
                           ? 'Pickups are hidden until you update the league: these players may already be on a team.'
                           : team?.faabRemaining !== undefined
-                            ? `$${team.faabRemaining} of FAAB left. Bids are a rule of thumb: about 1% of what is left per point he adds over the rest of the regular season.`
+                            ? `$${team.faabRemaining} of FAAB left. ${bidRule}`
                             : `Check your waiver priority and FAAB in ${platformName(league.platform)}.`}
                       </p>
+                      {tradesClosed && <p>The trade deadline passed {formatTime(tradesClosed)}.</p>}
                       <div className="weekly-actions">
                         <button className="small-button" onClick={() => onAdvice('waivers')}>
                           Find waiver pickups
                         </button>
-                        {onNavigate && (
+                        {onNavigate && !tradesClosed && (
                           <button
                             type="button"
                             className="text-button"
@@ -418,9 +447,11 @@ export function WeeklyHome({
                             Trade calculator
                           </button>
                         )}
-                        <button className="text-button" onClick={() => onAdvice('trade')}>
-                          Ask AI about a trade
-                        </button>
+                        {!tradesClosed && (
+                          <button className="text-button" onClick={() => onAdvice('trade')}>
+                            Ask AI about a trade
+                          </button>
+                        )}
                       </div>
                     </article>
                   </div>

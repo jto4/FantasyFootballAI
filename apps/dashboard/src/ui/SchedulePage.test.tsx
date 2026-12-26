@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultActionSettings } from '@sidekick/core';
-import { SchedulePage } from './SchedulePage';
+import { groupRuns, SchedulePage } from './SchedulePage';
 
 describe('SchedulePage', () => {
   it('offers draft-only retry for an interrupted calendar event', () => {
@@ -82,4 +82,30 @@ it('keeps unscheduled cards compact and limits import readiness warnings to acti
   expect(markup).not.toContain('Provider refresh is unavailable');
   expect(markup).not.toContain('Destination:');
   expect(markup.match(/ON DEMAND/g)).toHaveLength(actions.length);
+});
+
+it('folds failures with one cause into the newest and keeps unexplained ones apart', () => {
+  const run = (id: string, day: number, detail?: string) => ({
+    id,
+    kind: 'power-rankings' as const,
+    startedAt: `2026-11-${day}T14:00:00.000Z`,
+    status: 'failed' as const,
+    ...(detail ? { detail } : {}),
+  });
+  const rows = groupRuns(
+    [
+      run('a', 25, 'Old data'),
+      run('b', 24, 'Old data'),
+      run('c', 18),
+      run('d', 17),
+      run('e', 11, 'AI'),
+    ],
+    [],
+  );
+  expect(rows.map((r) => [r.run.id, r.repeats.map((x) => x.id)])).toEqual([
+    ['a', ['b']],
+    ['c', []],
+    ['d', []],
+    ['e', []],
+  ]);
 });

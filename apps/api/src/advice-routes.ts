@@ -138,6 +138,7 @@ export function createAdviceRouter(
   // the desktop shell for game-day notifications) and the weekly summary Home shows.
   for (const [path, read, failure] of [
     ['/api/advice/waiver-day', 'waiverDay', 'This list could not be prepared. Try again shortly.'],
+    ['/api/advice/week-ahead', 'weekAhead', 'Next week could not be checked. Try again shortly.'],
     [
       '/api/advice/trade-ideas',
       'tradeIdeas',

@@ -1,4 +1,9 @@
-import { isValidEspnSeason, type LeagueConnection, type LeagueConnector } from '@sidekick/core';
+import {
+  isValidEspnSeason,
+  type LeagueConnection,
+  type LeagueConnector,
+  type PlayoffGame,
+} from '@sidekick/core';
 import {
   asRecord,
   boundedId,
@@ -210,6 +215,7 @@ export function normalizeEspnLeague(
   const teams: LeagueConnection['teams'] = data.teams.map((entry, index) => {
     const team = asRecord(entry) ?? {};
     const teamId = boundedId(team.id, 40) ?? String(index);
+    const playoffSeed = boundedInteger(team.playoffSeed, 1, 64);
     const owner = boundedLabel(team.location, 120) ?? boundedLabel(team.nickname, 120);
     return {
       id: teamId,
@@ -220,6 +226,7 @@ export function normalizeEspnLeague(
       ),
       losses: numberOrUndefined(asRecord(asRecord(team.record)?.overall)?.losses),
       pointsFor: numberOrUndefined(asRecord(asRecord(team.record)?.overall)?.pointsFor),
+      ...(playoffSeed ? { playoffSeed } : {}),
       ...faab(team),
     };
   });
@@ -228,6 +235,9 @@ export function normalizeEspnLeague(
   const draft = espnDraft(supplemental?.draftDetail, season, id, teams);
   const draftScheduledAt = espnDraftScheduledAt(asRecord(settings.draftSettings)?.date);
   const weeklyScores = espnWeeklyScores(data.schedule, matchupPeriod, regularMatchupPeriods);
+  const playoffGames = espnPlayoffGames(data.schedule, scheduleSettings?.matchupPeriods);
+  const finalWeek = espnFinalWeek(scheduleSettings?.matchupPeriods);
+  const tradeDeadline = espnTimestamp(asRecord(settings.tradeSettings)?.deadlineDate);
   const upcomingSchedule = espnUpcomingSchedule(
     data.schedule,
     matchupPeriod,
@@ -273,10 +283,13 @@ export function normalizeEspnLeague(
       ...(waiverBudget ? { waiverBudget } : {}),
       ...(regularMatchupPeriods ? { regularSeasonWeeks: regularMatchupPeriods } : {}),
       ...(playoffTeams ? { playoffTeams } : {}),
+      ...(finalWeek ? { seasonFinalWeek: finalWeek } : {}),
+      ...(tradeDeadline ? { tradeDeadline } : {}),
       ...(inferredPlayoffStartWeek !== undefined
         ? {
             playoffStartWeek: inferredPlayoffStartWeek,
-            playoffStartWeekSource: 'derived',
+            // Playoff pairings on the schedule confirm the estimate.
+            playoffStartWeekSource: playoffGames.length ? 'platform' : 'derived',
           }
         : {}),
     },
@@ -286,6 +299,7 @@ export function normalizeEspnLeague(
     ...(matchups ? { matchups } : {}),
     ...(weeklyScores.length ? { weeklyScores } : {}),
     ...(upcomingSchedule.length ? { upcomingSchedule } : {}),
+    ...(playoffGames.length ? { playoffGames } : {}),
     connectedAt: new Date().toISOString(),
   };
 }
@@ -307,6 +321,81 @@ function espnRosterPositions(settings: Record<string, unknown>): string[] | unde
     if (slots.length > 100) return undefined;
   }
   return slots.length ? slots : undefined;
+}
+
+/** ESPN sends some dates as epoch milliseconds; 0 or an absurd year means unset. */
+function espnTimestamp(value: unknown): string | undefined {
+  const time = boundedInteger(value, Date.UTC(2000, 0, 1), Date.UTC(2100, 0, 1));
+  return time === undefined ? undefined : new Date(time).toISOString();
+}
+
+/** NFL weeks for each matchup period, only where every listed week is valid. */
+function espnPeriodWeeks(rawPeriods: unknown): Map<number, number[]> {
+  return new Map(
+    Object.entries(asRecord(rawPeriods) ?? {}).flatMap(([period, weeks]) => {
+      if (!Array.isArray(weeks) || !weeks.length || weeks.length > 4) return [];
+      const valid = weeks.flatMap((week) => boundedInteger(week, 1, 30) ?? []);
+      return valid.length === weeks.length
+        ? [[Number(period), valid.sort((a, b) => a - b)] as const]
+        : [];
+    }),
+  );
+}
+
+function espnFinalWeek(rawPeriods: unknown): number | undefined {
+  const weeks = [...espnPeriodWeeks(rawPeriods).values()].flat();
+  return weeks.length ? Math.max(...weeks) : undefined;
+}
+
+const playoffTiers: Record<string, PlayoffGame['bracket']> = {
+  WINNERS_BRACKET: 'winners',
+  WINNERS_CONSOLATION_LADDER: 'winners-consolation',
+  LOSERS_CONSOLATION_LADDER: 'losers-consolation',
+};
+
+/** Playoff pairings with each side's points by NFL week; a side with no opponent has a bye. */
+function espnPlayoffGames(rawSchedule: unknown, rawPeriods: unknown): PlayoffGame[] {
+  if (!Array.isArray(rawSchedule)) return [];
+  const periods = espnPeriodWeeks(rawPeriods);
+  return rawSchedule
+    .slice(0, 1000)
+    .flatMap((entry): PlayoffGame[] => {
+      const row = asRecord(entry);
+      const bracket = playoffTiers[String(row?.playoffTierType)];
+      const period = boundedInteger(row?.matchupPeriodId, 1, 30);
+      const weeks = period === undefined ? undefined : periods.get(period);
+      if (!row || !bracket || !weeks) return [];
+      const teams = [row.home, row.away].flatMap((raw) => {
+        const side = asRecord(raw);
+        const id = numberOrUndefined(side?.teamId);
+        if (id === undefined) return [];
+        const byWeek = asRecord(side?.pointsByScoringPeriod);
+        return [
+          {
+            teamId: String(id),
+            weekly: weeks.flatMap((week) => {
+              const points = numberOrUndefined(byWeek?.[week]);
+              return points !== undefined && Math.abs(points) <= 1_000_000
+                ? [{ week, points }]
+                : [];
+            }),
+          },
+        ];
+      });
+      if (!teams.length) return [];
+      const winner =
+        row.winner === 'HOME' ? row.home : row.winner === 'AWAY' ? row.away : undefined;
+      const winnerId = numberOrUndefined(asRecord(winner)?.teamId);
+      return [
+        {
+          weeks,
+          bracket,
+          teams,
+          ...(winnerId !== undefined ? { winnerId: String(winnerId) } : {}),
+        },
+      ];
+    })
+    .slice(0, 200);
 }
 
 function espnDraftScheduledAt(value: unknown): string | undefined {

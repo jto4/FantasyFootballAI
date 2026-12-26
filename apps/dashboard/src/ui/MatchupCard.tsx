@@ -59,8 +59,11 @@ export function MatchupCard({
   briefing,
   leagueId,
   teamId,
+  bracket,
   onLive,
 }: {
+  /** Which playoff bracket this game is in, such as “Consolation bracket”. */
+  bracket?: string | undefined;
   briefing: WeeklyBriefing;
   leagueId?: string | undefined;
   teamId?: string | undefined;
@@ -101,7 +104,9 @@ export function MatchupCard({
   const unfinished = matchup.week < (matchup.roundWeeks?.at(-1) ?? matchup.week);
   return (
     <section className="matchup-card" aria-labelledby="matchup-card-title">
-      <p className="section-overline">{round.title} MATCHUP</p>
+      <p className="section-overline">
+        {round.title} MATCHUP{bracket ? ` · ${bracket.toUpperCase()}` : ''}
+      </p>
       <h3 id="matchup-card-title">
         {edge === undefined
           ? `${you.name} vs ${opponent.name}`

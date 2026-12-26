@@ -477,18 +477,21 @@ p.weekly-answer {
   color: var(--muted);
 }
 
-.visit-changes {
+.visit-changes,
+.week-ahead {
   margin: 0 0 14px;
   padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface-raised);
 }
-.visit-changes h3 {
+.visit-changes h3,
+.week-ahead h3 {
   margin: 0 0 6px;
   font-size: 13px;
 }
-.visit-changes ul {
+.visit-changes ul,
+.week-ahead ul {
   display: grid;
   gap: 2px;
   margin: 0;
@@ -562,4 +565,11 @@ p.weekly-answer {
   justify-content: space-between;
   gap: 12px;
   padding: 4px 0;
+}
+
+.week-ahead {
+  margin-top: 14px;
+}
+.week-ahead small {
+  color: var(--muted);
 }

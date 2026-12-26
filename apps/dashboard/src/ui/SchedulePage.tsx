@@ -160,17 +160,7 @@ export function SchedulePage({
         </div>
       </div>
       <div className="run-list">
-        {scheduledRuns.slice(0, 10).map((run) => {
-          // A failure that a later draft of the same report replaced no longer needs attention.
-          const replaced =
-            run.status === 'failed' &&
-            reports.some(
-              (r) =>
-                r.kind === run.kind &&
-                Date.parse(r.createdAt) > Date.parse(run.startedAt) &&
-                (!run.leagueResults?.length ||
-                  run.leagueResults.some((result) => result.leagueId === r.leagueId)),
-            );
+        {groupRuns(scheduledRuns.slice(0, 10), reports).map(({ run, replaced, repeats }) => {
           const kindLabel =
             run.kind.charAt(0).toUpperCase() + run.kind.slice(1).replaceAll('-', ' ');
           const leagueDetails = (run.leagueResults ?? []).flatMap((r) => r.detail ?? []);
@@ -211,6 +201,12 @@ export function SchedulePage({
                 ) : (
                   [...details].map((detail) => <p key={detail}>{detail}</p>)
                 )}
+                {repeats.length > 0 && (
+                  <p>
+                    {repeats.length} earlier {repeats.length === 1 ? 'run' : 'runs'} failed for the
+                    same reason, back to {formatTime(repeats.at(-1)!.startedAt)}.
+                  </p>
+                )}
                 {!details.size && !replaced && run.status === 'running' && (
                   <p>Scheduled job is running.</p>
                 )}
@@ -238,6 +234,41 @@ export function SchedulePage({
       </div>
     </>
   );
+}
+
+type RunRow = { run: ScheduledRun; replaced: boolean; repeats: ScheduledRun[] };
+
+/** One row per run, except that failures with the same cause fold into the newest of them. */
+export function groupRuns(runs: ScheduledRun[], reports: ReportSummary[]): RunRow[] {
+  const rows: RunRow[] = [];
+  const byCause = new Map<string, RunRow>();
+  for (const run of runs) {
+    // A failure that a later draft of the same report replaced no longer needs attention.
+    const replaced =
+      run.status === 'failed' &&
+      reports.some(
+        (r) =>
+          r.kind === run.kind &&
+          Date.parse(r.createdAt) > Date.parse(run.startedAt) &&
+          (!run.leagueResults?.length ||
+            run.leagueResults.some((result) => result.leagueId === r.leagueId)),
+      );
+    const row: RunRow = { run, replaced, repeats: [] };
+    // Failures with no recorded reason stay separate: they may have nothing in common.
+    const reasons = run.leagueResults?.some((r) => r.detail)
+      ? run.leagueResults.map((r) => (r.detail ? `${r.leagueId}: ${r.detail}` : ''))
+      : [run.detail ?? ''];
+    const cause =
+      run.status === 'failed' && !replaced ? [...new Set(reasons)].filter(Boolean).join('|') : '';
+    const earlier = cause ? byCause.get(cause) : undefined;
+    if (earlier) {
+      earlier.repeats.push(run);
+      continue;
+    }
+    if (cause) byCause.set(cause, row);
+    rows.push(row);
+  }
+  return rows;
 }
 
 function isActiveSchedule(action: AppSettings['actions'][number]): boolean {

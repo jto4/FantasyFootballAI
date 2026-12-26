@@ -1,6 +1,12 @@
 import { useState } from 'react';
-import { leagueFormat, type LeagueConnection, type UserPreferences } from '@sidekick/core';
+import {
+  leagueFormat,
+  passedTradeDeadline,
+  type LeagueConnection,
+  type UserPreferences,
+} from '@sidekick/core';
 import { TradeCalculator } from './DynastyPage';
+import { formatTime } from './date-format';
 import './dynasty.css';
 
 /**
@@ -18,6 +24,7 @@ export function TradePage({
 }) {
   const longTerm = league ? leagueFormat(league, preferences) !== 'redraft' : false;
   const [horizon, setHorizon] = useState<'season' | 'dynasty'>(longTerm ? 'dynasty' : 'season');
+  const closed = league ? passedTradeDeadline(league, Date.now()) : undefined;
   const season = league?.season ?? new Date().getFullYear();
   return (
     <div className="dynasty-page">
@@ -34,6 +41,12 @@ export function TradePage({
         <p className="empty-activity">Connect a league and choose your team on Home first.</p>
       ) : (
         <>
+          {closed && (
+            <p className="notice" role="note">
+              {league.displayName}’s trade deadline passed {formatTime(closed)}, so this is for
+              curiosity{longTerm ? ' or offseason planning' : ''} only.
+            </p>
+          )}
           {longTerm && (
             <div className="trade-horizon" role="group" aria-label="Value over">
               {(

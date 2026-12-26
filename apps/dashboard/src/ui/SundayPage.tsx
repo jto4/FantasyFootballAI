@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { playerNameKey, record, type LeagueConnection, type LiveMatchup } from '@sidekick/core';
 import { requestJson } from './api-client';
-import { isWeeklyBriefing, points, type WeeklyBriefing } from './weekly-briefing';
+import { isWeeklyBriefing, points, roundText, type WeeklyBriefing } from './weekly-briefing';
 import { readTeamSelections } from './team-selection';
 import { LoadingStatus } from './LoadFeedback';
 import { platformName } from './platform-name';
@@ -130,6 +130,12 @@ export function SundayPage({
                   ? day.live.matchup
                   : undefined;
               const chance = live?.winChance ?? day.briefing?.matchup?.winProbability;
+              const matchup = day.briefing?.matchup;
+              const outcome = matchup
+                ? roundText(matchup.week, matchup.roundWeeks).chance
+                : 'chance you win';
+              const chanceText =
+                chance !== undefined ? `${Math.round(chance * 100)}% ${outcome}` : '';
               const flags = [
                 ...(day.briefing?.lineup.changes ?? []).map(
                   (c) => `Start ${c.start.name}${c.bench ? ` over ${c.bench.name}` : ''}`,
@@ -137,8 +143,10 @@ export function SundayPage({
                 ...(day.briefing?.availability ?? [])
                   .filter(
                     (a) =>
-                      day.briefing?.matchup?.you.starters.some((s) => s.id === a.id) &&
-                      a.status !== 'No game designation',
+                      // A starter whose game has begun is locked; there is nothing left to fix.
+                      day.briefing?.matchup?.you.starters.some(
+                        (s) => s.id === a.id && !s.started,
+                      ) && a.status !== 'No game designation',
                   )
                   .map((a) => `${a.name}: ${a.status}`),
               ];
@@ -157,12 +165,10 @@ export function SundayPage({
                         {live.you.points !== undefined ? points(live.you.points) : '—'} –{' '}
                         {live.opponent.points !== undefined ? points(live.opponent.points) : '—'}
                       </strong>
-                      <span>
-                        {chance !== undefined ? `${Math.round(chance * 100)}% to win` : ''}
-                      </span>
+                      <span>{chanceText}</span>
                     </div>
                   ) : (
-                    <p>{chance !== undefined ? `${Math.round(chance * 100)}% to win` : ''}</p>
+                    <p>{chanceText}</p>
                   )}
                   {live && (
                     <p>

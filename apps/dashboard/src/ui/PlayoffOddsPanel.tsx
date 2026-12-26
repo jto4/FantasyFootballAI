@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { playoffOdds, type LeagueConnection } from '@sidekick/core';
+import { PlayoffBracket } from './PlayoffBracket';
 
 const percent = (n: number) =>
   n >= 0.995 ? '>99%' : n > 0 && n < 0.005 ? '<1%' : `${Math.round(n * 100)}%`;
@@ -16,6 +17,7 @@ export function PlayoffOddsPanel({
   selected: string;
 }) {
   const odds = useMemo(() => playoffOdds(league), [league]);
+  if (league.playoffGames?.length) return <PlayoffBracket league={league} selected={selected} />;
   if (!odds)
     return (
       <p className="trend-caption">

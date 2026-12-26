@@ -476,7 +476,7 @@ export function isLeagueConnection(value: unknown): value is LeagueConnection {
         text(team.name, 500) &&
         optionalText(team.owner, 500) &&
         (team.rosterPlayerIds === undefined || stringList(team.rosterPlayerIds, 200, 256)) &&
-        ['wins', 'losses', 'pointsFor', 'rosterSize', 'faabRemaining'].every(
+        ['wins', 'losses', 'pointsFor', 'rosterSize', 'faabRemaining', 'playoffSeed'].every(
           (key) =>
             team[key] === undefined ||
             (typeof team[key] === 'number' && Number.isFinite(team[key])),
@@ -547,6 +547,40 @@ export function isLeagueConnection(value: unknown): value is LeagueConnection {
               record(team) &&
               text(team.teamId, 256) &&
               boundedNumber(team.points, -1_000_000, 1_000_000),
+          ),
+      )
+    )
+  )
+    return false;
+  if (
+    value.playoffGames !== undefined &&
+    !(
+      Array.isArray(value.playoffGames) &&
+      value.playoffGames.length <= 200 &&
+      value.playoffGames.every(
+        (game) =>
+          record(game) &&
+          Array.isArray(game.weeks) &&
+          game.weeks.length >= 1 &&
+          game.weeks.length <= 4 &&
+          game.weeks.every((week) => boundedNumber(week, 1, 30, true)) &&
+          ['winners', 'winners-consolation', 'losers-consolation'].includes(String(game.bracket)) &&
+          (game.winnerId === undefined || text(game.winnerId, 256)) &&
+          Array.isArray(game.teams) &&
+          game.teams.length >= 1 &&
+          game.teams.length <= 2 &&
+          game.teams.every(
+            (team) =>
+              record(team) &&
+              text(team.teamId, 256) &&
+              Array.isArray(team.weekly) &&
+              team.weekly.length <= 4 &&
+              team.weekly.every(
+                (score) =>
+                  record(score) &&
+                  boundedNumber(score.week, 1, 30, true) &&
+                  boundedNumber(score.points, -1_000_000, 1_000_000),
+              ),
           ),
       )
     )

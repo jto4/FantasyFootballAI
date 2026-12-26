@@ -39,8 +39,19 @@ export interface Team {
   rosterSize?: number | undefined;
   /** FAAB budget left, when the league uses blind bidding. */
   faabRemaining?: number | undefined;
+  /** Seed the platform gives this team (1 is best), when it lists one. */
+  playoffSeed?: number | undefined;
   rosterPlayerIds?: string[] | undefined;
   roster?: RosterPlayer[] | undefined;
+}
+
+/** One playoff pairing, or a bye when it has a single team. */
+export interface PlayoffGame {
+  /** NFL weeks the round covers; scores add up across them. */
+  weeks: number[];
+  bracket: 'winners' | 'winners-consolation' | 'losers-consolation';
+  teams: { teamId: string; weekly: { week: number; points: number }[] }[];
+  winnerId?: string;
 }
 
 export interface LeagueConnection {
@@ -69,6 +80,8 @@ export interface LeagueConnection {
   weeklyScores?: WeeklyScore[];
   /** Remaining regular-season pairings, current week included, when the platform lists them. */
   upcomingSchedule?: { week: number; teamIds: [string, string] }[];
+  /** Playoff pairings so far, consolation games included; the current round may be live. */
+  playoffGames?: PlayoffGame[];
   connectedAt: string;
   lastSyncedAt?: string;
   lastSyncError?: string;

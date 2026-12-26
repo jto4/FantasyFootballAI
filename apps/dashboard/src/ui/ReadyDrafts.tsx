@@ -3,24 +3,30 @@ import { isSavedReport, type ReportSummary } from '@sidekick/core';
 import { requestJson } from './api-client';
 import { formatDateTime } from './date-format';
 
+/** A draft older than this describes a week that is over. */
+const currentDraftMs = 7 * 86_400_000;
+
 /**
  * Home shortcut for reviewed sharing: copies saved text only and never sends anything. Shows the
- * newest draft of each report type; older drafts of the same type stay in the Reports library.
+ * newest draft of each report type from the past week; older drafts of the same type stay in the Reports library.
  */
 export function ReadyDrafts({
   drafts,
   onReview,
   onLibrary,
+  now = Date.now(),
 }: {
   drafts: ReportSummary[];
   onReview: (id: string) => void;
   onLibrary: () => void;
+  now?: number;
 }) {
   const [status, setStatus] = useState<{ id: string; message: string }>();
-  if (!drafts.length) return null;
-  const latest = [...drafts]
+  const latest = drafts
+    .filter((draft) => now - Date.parse(draft.createdAt) < currentDraftMs)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .filter((draft, index, all) => all.findIndex((d) => d.kind === draft.kind) === index);
+  if (!latest.length) return null;
   const older = drafts.length - latest.length;
   async function copy(id: string) {
     try {

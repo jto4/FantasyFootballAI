@@ -167,4 +167,56 @@ describe('a two-week playoff round', () => {
   it('shows no matchup when the first week’s score is missing', () => {
     expect(league(playoff(17, undefined)).matchups).toBeUndefined();
   });
+
+  it('reads the bracket, byes, last week, seeds and trade deadline', () => {
+    const raw = playoff(16, { '16': 35.1 });
+    const parsed = league({
+      ...raw,
+      teams: raw.teams.map((team, index) => ({ ...team, playoffSeed: index + 1 })),
+      settings: { ...raw.settings, tradeSettings: { deadlineDate: 1795626000000 } },
+      schedule: [
+        { ...raw.schedule[0], playoffTierType: 'WINNERS_BRACKET', winner: 'UNDECIDED' },
+        {
+          matchupPeriodId: 14,
+          playoffTierType: 'LOSERS_CONSOLATION_LADDER',
+          winner: 'HOME',
+          home: { teamId: 2, pointsByScoringPeriod: { '16': 9 } },
+        },
+        { matchupPeriodId: 14, playoffTierType: 'NONE', home: { teamId: 1 }, away: { teamId: 2 } },
+      ],
+    });
+    expect(parsed.settings).toMatchObject({
+      seasonFinalWeek: 17,
+      tradeDeadline: '2026-11-25T17:00:00.000Z',
+    });
+    expect(parsed.teams.map((team) => team.playoffSeed)).toEqual(
+      parsed.teams.map((_, index) => index + 1),
+    );
+    expect(parsed.playoffGames).toEqual([
+      {
+        weeks: [16, 17],
+        bracket: 'winners',
+        teams: [
+          { teamId: '1', weekly: [{ week: 16, points: 35.1 }] },
+          {
+            teamId: '2',
+            weekly: [
+              { week: 16, points: 80 },
+              { week: 17, points: 5 },
+            ],
+          },
+        ],
+      },
+      {
+        weeks: [16, 17],
+        bracket: 'losers-consolation',
+        teams: [{ teamId: '2', weekly: [{ week: 16, points: 9 }] }],
+        winnerId: '2',
+      },
+    ]);
+    expect(isLeagueConnection(parsed)).toBe(true);
+    expect(
+      isLeagueConnection({ ...parsed, playoffGames: [{ weeks: [], bracket: 'x', teams: [] }] }),
+    ).toBe(false);
+  });
 });

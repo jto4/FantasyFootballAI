@@ -14,7 +14,13 @@ import {
   footballPosition,
   scoreHistoricalGame,
   type PlayerGameStats,
+  boundedSettingInteger,
+  leagueFormat,
+  passedTradeDeadline,
   rankWaivers,
+  seasonFinalWeek,
+  seasonOverIds,
+  weekAheadHoles,
   findTrades,
   defaultNotificationPreferences,
   hasProjectionChanges,
@@ -253,7 +259,7 @@ export function createWeeklyService(
       season: loaded.season,
       week,
       scope,
-      ...(scope === 'remaining-season' ? { throughWeek: 18 } : {}),
+      ...(scope === 'remaining-season' ? { throughWeek: seasonFinalWeek(league) ?? 18 } : {}),
       asOf,
     });
   }
@@ -636,7 +642,14 @@ export function createWeeklyService(
   async function waiverDay(leagueId: string, teamId: string) {
     requireTeam(leagueId, teamId);
     const { league, week, evidence, staleWarnings } = await poolEvidence(leagueId, 'week');
-    const ranked = rankWaivers(league, teamId, evidence);
+    const redraft = leagueFormat(league, deps.store.settingsSnapshot().preferences) === 'redraft';
+    const ranked = rankWaivers(
+      league,
+      teamId,
+      evidence,
+      undefined,
+      seasonOverIds(league, teamId, week, evidence, redraft),
+    );
     return {
       leagueId,
       teamId,
@@ -645,9 +658,47 @@ export function createWeeklyService(
       warnings: [...staleWarnings, ...ranked.warnings],
     };
   }
+  /**
+   * Starting spots next week that nobody healthy on the roster can fill, with the best free
+   * agents for each. This week's injury designations carry over until the next report.
+   */
+  async function weekAhead(leagueId: string, teamId: string) {
+    requireTeam(leagueId, teamId);
+    const current = await loadCurrentWeek(leagueId);
+    const next = current.week + 1;
+    const finalWeek = seasonFinalWeek(current.league) ?? 17;
+    if (next > finalWeek || rosterWeeksBehind(current.week, current.leagueWeek))
+      return { leagueId, teamId, holes: [] };
+    const loaded = await load({ mode: 'lineup', leagueId, week: next });
+    const statuses = new Map(current.loaded.players.map((p) => [p.id, p.status]));
+    for (const player of loaded.players) {
+      const status = statuses.get(player.id);
+      if (status) player.status = status;
+    }
+    const league = loaded.league!;
+    const evidence = await weekEvidence(loaded, league, next, current.asOf, 'week');
+    return {
+      leagueId,
+      teamId,
+      week: next,
+      finalWeek: next === finalWeek,
+      holes: weekAheadHoles(league, teamId, evidence),
+    };
+  }
   /** Deterministic one-for-one trade ideas over the rest of the season; no AI call. */
   async function tradeIdeas(leagueId: string, teamId: string) {
     requireTeam(leagueId, teamId);
+    const saved = deps.store.snapshot().leagues.find((row) => row.id === leagueId)!;
+    const throughWeek = seasonFinalWeek(saved) ?? 18;
+    if (passedTradeDeadline(saved, now()))
+      return {
+        leagueId,
+        teamId,
+        fromWeek: Math.min(throughWeek, boundedSettingInteger(saved.settings.currentWeek) ?? 1),
+        throughWeek,
+        ideas: [],
+        warnings: ['Your league’s trade deadline has passed, so no trades are suggested.'],
+      };
     const { league, week, evidence, staleWarnings } = await poolEvidence(
       leagueId,
       'remaining-season',
@@ -658,7 +709,7 @@ export function createWeeklyService(
       leagueId,
       teamId,
       fromWeek: week,
-      throughWeek: 18,
+      throughWeek,
       ideas,
       warnings: [
         ...staleWarnings,
@@ -1013,5 +1064,15 @@ export function createWeeklyService(
           : {}),
     };
   }
-  return { briefing, alerts, waiverDay, tradeIdeas, live, watchlist, playerCard, compare };
+  return {
+    briefing,
+    alerts,
+    waiverDay,
+    weekAhead,
+    tradeIdeas,
+    live,
+    watchlist,
+    playerCard,
+    compare,
+  };
 }

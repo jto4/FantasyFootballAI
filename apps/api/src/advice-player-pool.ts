@@ -3,6 +3,8 @@ import {
   nflTeamKey,
   playerNameKey,
   propHistoryIdentityResolver,
+  slotPosition,
+  starterSlots,
   type FootballDataSnapshot,
   type LeagueConnection,
   type RosterPlayer,
@@ -85,4 +87,35 @@ export function playerPool(
     }
   }
   return [...pool.values()].slice(0, 2_000);
+}
+
+/**
+ * Players worth offering in a fantasy picker: everyone rostered, plus free agents at positions the
+ * league starts who have played in the loaded seasons. Player catalogs keep a last team on some
+ * long-retired players. The history check waits for week 4, when rookies have had time to appear.
+ */
+export function pickablePlayers(
+  players: RosterPlayer[],
+  league: LeagueConnection | undefined,
+  data: FootballDataSnapshot,
+  week: number,
+): RosterPlayer[] {
+  if (!league) return players;
+  const rostered = new Set(
+    league.teams.flatMap((team) => [
+      ...(team.rosterPlayerIds ?? []),
+      ...(team.roster ?? []).map((p) => p.id),
+    ]),
+  );
+  const startable = new Set(
+    starterSlots(league.settings.roster_positions).slots.flatMap((slot) => slot.positions),
+  );
+  const played = new Set(data.players.map((row) => playerNameKey(row.name)));
+  const checkHistory = week >= 4 && played.size > 0;
+  return players.filter((player) => {
+    if (rostered.has(player.id)) return true;
+    const position = slotPosition(player.position ?? '');
+    if (startable.size && !startable.has(position)) return false;
+    return !checkHistory || position === 'DST' || played.has(playerNameKey(player.name));
+  });
 }

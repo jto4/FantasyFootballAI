@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   leagueInsights,
+  playoffChartWeeks,
+  type ChartWeek,
   type LeagueConnection,
   type TeamInsight,
   type WeekSummary,
@@ -53,7 +55,13 @@ function Tooltip({ tip }: { tip: Tip }) {
   );
 }
 
-function WeeklyScoring({ weeks, team }: { weeks: WeekSummary[]; team: TeamInsight }) {
+function WeeklyScoring({
+  weeks,
+  team,
+}: {
+  weeks: WeekSummary[];
+  team: { name: string; weekly: (ChartWeek & { result?: string })[] };
+}) {
   const [ref, width] = useWidth();
   const [tip, setTip] = useState<Tip>();
   const [active, setActive] = useState<number>();
@@ -185,7 +193,10 @@ function WeeklyScoring({ weeks, team }: { weeks: WeekSummary[]; team: TeamInsigh
                       <strong>Week {w.week}</strong>
                       {row ? (
                         <span>
-                          {team.name}: {one(row.points)} ({row.result} vs {one(row.opponentPoints)})
+                          {team.name}: {one(row.points)}
+                          {row.opponentPoints !== undefined
+                            ? ` (${row.result ? `${row.result} ` : ''}vs ${one(row.opponentPoints)})`
+                            : ''}
                         </span>
                       ) : (
                         <span>{team.name}: no game</span>
@@ -658,6 +669,8 @@ export function LeagueTrends({ league }: { league: LeagueConnection }) {
     }).length / team.weekly.length;
   const first = insights.weeks[0]!.week,
     last = insights.weeks.at(-1)!.week;
+  // Records and ranks stay regular-season; only the scoring chart runs into the playoffs.
+  const playoffs = playoffChartWeeks(league, selected);
   return (
     <section className="league-trends" aria-label="Season trends">
       <div className="visuals-heading">
@@ -665,7 +678,8 @@ export function LeagueTrends({ league }: { league: LeagueConnection }) {
           <p className="section-overline">SEASON SO FAR</p>
           <h2>How {team.name} is trending</h2>
           <p className="visual-source">
-            Weeks {first === last ? first : `${first}–${last}`} · completed games only
+            Weeks {first === last ? first : `${first}–${last}`} · completed
+            {playoffs.weeks.length ? ' regular-season' : ''} games only
           </p>
         </div>
         <label className="trend-team-picker">
@@ -702,7 +716,15 @@ export function LeagueTrends({ league }: { league: LeagueConnection }) {
       <div className="trend-panels">
         <div className="visual-panel trend-panel-wide">
           <h3>Weekly scoring</h3>
-          <WeeklyScoring weeks={insights.weeks} team={team} />
+          {playoffs.weeks.length > 0 && (
+            <p className="trend-caption">
+              The playoffs start in week {playoffs.weeks[0]!.week}; consolation games are included.
+            </p>
+          )}
+          <WeeklyScoring
+            weeks={[...insights.weeks, ...playoffs.weeks]}
+            team={{ name: team.name, weekly: [...team.weekly, ...playoffs.team] }}
+          />
         </div>
         <div className="visual-panel trend-panel-wide">
           <h3>Power rank by week</h3>
@@ -712,7 +734,7 @@ export function LeagueTrends({ league }: { league: LeagueConnection }) {
           <PowerRank weeks={insights.weeks} teams={insights.teams} selected={selected} />
         </div>
         <div className="visual-panel trend-panel-wide">
-          <h3>Playoff odds</h3>
+          <h3>{league.playoffGames?.length ? 'Playoffs' : 'Playoff odds'}</h3>
           <PlayoffOddsPanel league={league} selected={selected} />
         </div>
         <div className="visual-panel">

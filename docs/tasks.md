@@ -14,6 +14,10 @@ it and add a short line to "Completed (summary)"; add a dated review only when
 
 Recent passes, newest first. Details are in `decisions.md` and the dated reviews.
 
+- December 26 (late season): Home plans for next week's empty spots, bids and drops account for the
+  weeks left, trades stop at the deadline, and the playoff bracket and scores are shown. Old
+  drafts, retired players, thin receptions leans and repeated schedule failures no longer clutter
+  their pages. See `decisions.md`.
 - December 26 (week 16 review): prop lines rebuilt from ESPN for weeks 1–16; projections close 80%
   of the gap to them (5.22 against ESPN's 5.26 on shared players); quarterbacks without a line use
   the model alone; thin receiving-yard leans dropped; no swaps or pickups from rosters two or more

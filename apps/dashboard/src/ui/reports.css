@@ -709,6 +709,60 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Playoff bracket: rounds side by side, the selected team's games outlined. */
+.playoff-bracket {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+  margin: 8px 0;
+}
+.playoff-bracket h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.playoff-bracket small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.playoff-bracket ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.playoff-bracket li {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.playoff-bracket li.selected {
+  border-color: var(--chart-highlight);
+}
+.bracket-side {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bracket-side strong {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.bracket-side.winner,
+.bracket-side.winner strong {
+  font-weight: 700;
+}
+.playoff-bracket details {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.playoff-bracket details ul {
+  margin-top: 8px;
+}
+
 .report-older {
   margin: 0 0 10px;
   color: var(--muted);

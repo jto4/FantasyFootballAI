@@ -56,7 +56,7 @@ import {
 import type { LocalStore } from './store.js';
 import { promptDataBlock } from './prompt-data.js';
 import { adviceReasoningInstructions } from './advice-prompts.js';
-import { playerPool } from './advice-player-pool.js';
+import { pickablePlayers, playerPool } from './advice-player-pool.js';
 import { reconcileAdviceSelection } from './advice-selection.js';
 import { projectionSourceId } from './projections.js';
 import { budgetAdviceEvidence, compactAdviceEvidence } from './advice-evidence-budget.js';
@@ -249,7 +249,11 @@ export function createAdviceService(deps: AdviceDependencies) {
           }
         : {}),
       ...choice.selection,
-      players: loaded.players.map((player) => ({
+      // Drafts keep everyone: rookies have no games yet.
+      players: (['betting', 'draft-plan', 'draft-review'].includes(request.mode)
+        ? loaded.players
+        : pickablePlayers(loaded.players, loaded.league, loaded.data, loaded.week)
+      ).map((player) => ({
         id: player.id,
         name: player.name,
         position: player.position ?? '',
@@ -1090,7 +1094,17 @@ export function createAdviceService(deps: AdviceDependencies) {
     ]);
   }
   const weekly = createWeeklyService(deps, { now, load });
-  const { briefing, alerts, waiverDay, tradeIdeas, live, watchlist, playerCard, compare } = weekly;
+  const {
+    briefing,
+    alerts,
+    waiverDay,
+    weekAhead,
+    tradeIdeas,
+    live,
+    watchlist,
+    playerCard,
+    compare,
+  } = weekly;
   /** Names for player pickers (Personalize): the league's pool, no AI provider involved. */
   async function playerList(leagueId: string) {
     const loaded = await load({ mode: 'waivers', leagueId });
@@ -1102,7 +1116,7 @@ export function createAdviceService(deps: AdviceDependencies) {
     );
     const active = (name: string) => (played.has(playerNameKey(name)) ? 0 : 1);
     return {
-      players: [...loaded.players]
+      players: pickablePlayers(loaded.players, loaded.league, loaded.data, loaded.week)
         .sort((a, b) => active(a.name) - active(b.name))
         .slice(0, 5_000)
         .map((player) => ({
@@ -1124,6 +1138,7 @@ export function createAdviceService(deps: AdviceDependencies) {
     briefing,
     alerts,
     waiverDay,
+    weekAhead,
     tradeIdeas,
     watchlist,
     playerCard,

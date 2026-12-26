@@ -890,3 +890,23 @@ The app had been closed since November 27, so its own saved lines stop at week 1
 - **Locked and Doubtful players.** A starter hurt during his game stays in his spot, because the
   platform locks him. Doubtful counts as out: 0 of 129 skill players listed Doubtful took a snap
   (72 in 2024, 29 in 2025, 28 in 2026), against about 60% of Questionable ones.
+
+## Late-season advice and playoffs (December 26, 2026)
+
+- **Bids.** The 1% of remaining FAAB per point grows as 6 ÷ weeks left once fewer than six league
+  weeks remain (3% with two left), because unspent money is worthless at the end. It is still a
+  rule of thumb with no bidding history behind it. In the playoffs a pickup's points count for
+  every league week left.
+- **Drops.** With two or fewer league weeks left in a redraft league, players on injured reserve
+  are free to drop and suggested first. Not players in an IR slot (no roster spot opens) or whose
+  game has begun, and never in keeper or dynasty leagues.
+- **Next week.** `/api/advice/week-ahead` lists starting spots nobody healthy can fill. A healthy
+  player without an estimate still fills his spot, so missing data is not reported as a hole.
+  This week's designations carry over until the next injury report.
+- **Playoffs.** ESPN's bracket, seeds, last week and trade deadline are read from the schedule and
+  settings. Records, ranks and luck stay regular-season; only the scoring chart includes playoff
+  weeks. After the deadline, trade links leave Home and trade ideas stop.
+- **Pickers** leave out positions the league does not start and, from week 4, unrostered players
+  with no games in the loaded seasons. Draft planning keeps everyone, since rookies have no games.
+- **Receptions leans need one point of edge.** Thinner ones went 193–163 over the season but
+  87–84 in weeks 9–16. Chosen after seeing these weeks, like the receiving-yard limit.

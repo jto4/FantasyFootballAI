@@ -122,7 +122,7 @@ const outlookText: Record<string, string> = {
   contender: 'Contender: built to win now.',
   'build for later': 'Strong future, quieter present: keep building.',
   rebuild: 'Rebuild: trade aging points for youth and picks.',
-  middle: 'In the middle: pick a direction before the deadline.',
+  middle: 'In the middle: pick a direction and commit to it.',
 };
 const basisText = {
   production: 'From NFL games',

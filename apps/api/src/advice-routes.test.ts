@@ -2008,3 +2008,26 @@ it('leaves swaps and pickups out of the briefing when the saved roster is weeks 
   ).json();
   expect(waivers.warnings[0]).toContain('from week 3');
 });
+
+it('checks next week for empty spots and stops trade ideas after the deadline', async () => {
+  const w = await workspace();
+  const ahead = await (
+    await fetch(`${w.url}/api/advice/week-ahead?league=league&team=mine`)
+  ).json();
+  expect(ahead).toMatchObject({ leagueId: 'league', teamId: 'mine', finalWeek: false });
+  expect(Array.isArray(ahead.holes)).toBe(true);
+  const week = ahead.week as number;
+  await w.store.update((state) => {
+    const settings = state.leagues.find((league) => league.id === 'league')!.settings;
+    settings.seasonFinalWeek = week - 1;
+    settings.tradeDeadline = '2026-01-01T00:00:00.000Z';
+  });
+  expect(
+    await (await fetch(`${w.url}/api/advice/week-ahead?league=league&team=mine`)).json(),
+  ).toEqual({ leagueId: 'league', teamId: 'mine', holes: [] });
+  const trades = await (
+    await fetch(`${w.url}/api/advice/trade-ideas?league=league&team=mine`)
+  ).json();
+  expect(trades.ideas).toEqual([]);
+  expect(trades.warnings[0]).toContain('deadline has passed');
+});

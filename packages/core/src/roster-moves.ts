@@ -1,5 +1,7 @@
 import type { LineupEstimate, PlayerAdviceEvidence } from './advice-types.js';
 import type { LeagueConnection } from './domain-types.js';
+import { weeklyGameWithheldWarning } from './advice-warnings.js';
+import { seasonWeeksLeft } from './season-end.js';
 import {
   keptStarterIds,
   optimizeLineup,
@@ -82,6 +84,47 @@ const points = (
 const gain = (before: Scored | undefined, after: Scored | undefined) =>
   before && after && before.missing === after.missing ? after.points - before.points : undefined;
 
+/** Players on nobody's roster with an estimate and a game to play. */
+export function freeAgents(league: LeagueConnection, evidence: PlayerAdviceEvidence[]) {
+  const { rosteredIds, rosteredNames } = rosters(league, evidence);
+  return evidence.filter(
+    (player) =>
+      player.projectedPoints !== undefined &&
+      !rosteredIds.has(player.id) &&
+      !rosteredNames.has(playerNameKey(player.name)) &&
+      active([player]).length === 1,
+  );
+}
+
+/**
+ * Bench or lineup players on injured reserve who cannot come back before a redraft league ends,
+ * so dropping them costs nothing. Players in an IR slot free no roster spot, and a player whose
+ * game has begun is locked.
+ */
+export function seasonOverIds(
+  league: LeagueConnection,
+  teamId: string,
+  week: number,
+  evidence: PlayerAdviceEvidence[],
+  redraft: boolean,
+): Set<string> {
+  if (!redraft || seasonWeeksLeft(league, week) > 2) return new Set();
+  const byId = new Map(evidence.map((p) => [p.id, p]));
+  return new Set(
+    (league.teams.find((t) => t.id === teamId)?.roster ?? [])
+      .filter((p) => {
+        const row = byId.get(p.id);
+        return (
+          row &&
+          p.rosterPosition !== 'IR' &&
+          /^(injured reserve|ir|pup|nfi)$/i.test(row.status?.trim() ?? '') &&
+          !row.warnings.includes(weeklyGameWithheldWarning)
+        );
+      })
+      .map((p) => p.id),
+  );
+}
+
 /**
  * Ranks free agents by how much they raise this week's best legal lineup, with the cheapest drop.
  * Deterministic: every number comes from supplied projections and the lineup optimizer.
@@ -91,8 +134,10 @@ export function rankWaivers(
   teamId: string,
   evidence: PlayerAdviceEvidence[],
   limit = 15,
+  /** Owned players who cannot play again this season (see `seasonOverIds`): free to drop. */
+  seasonOver: ReadonlySet<string> = new Set(),
 ): WaiverDay {
-  const { of, rosteredIds, rosteredNames } = rosters(league, evidence);
+  const { of } = rosters(league, evidence);
   const mine = of(teamId);
   const warnings: string[] = [];
   // Starters already playing are locked on the platform, and unknown ones are never benched.
@@ -114,14 +159,8 @@ export function rankWaivers(
     .slice(0, 3);
   // A bounded pool per position keeps the ranking fast; deep reserves rarely change a lineup.
   const byPosition = new Map<string, PlayerAdviceEvidence[]>();
-  for (const player of evidence)
-    if (
-      player.projectedPoints !== undefined &&
-      !rosteredIds.has(player.id) &&
-      !rosteredNames.has(playerNameKey(player.name)) &&
-      active([player]).length === 1
-    )
-      byPosition.set(player.position, [...(byPosition.get(player.position) ?? []), player]);
+  for (const player of freeAgents(league, evidence))
+    byPosition.set(player.position, [...(byPosition.get(player.position) ?? []), player]);
   const pool = [...byPosition.values()].flatMap((rows) =>
     rows.sort((a, b) => b.projectedPoints! - a.projectedPoints!).slice(0, 20),
   );
@@ -131,7 +170,9 @@ export function rankWaivers(
     let dropPoints: number | undefined;
     for (const owned of mine) {
       // A player without an estimate has unknown value; never suggest dropping them for free.
-      if (owned.projectedPoints === undefined) continue;
+      const done = seasonOver.has(owned.id);
+      if (owned.projectedPoints === undefined && !done) continue;
+      const value = done ? -Infinity : (owned.projectedPoints ?? -Infinity);
       const netGain = gain(
         current,
         points(league, [...mine.filter((p) => p.id !== owned.id), player], locked),
@@ -141,11 +182,10 @@ export function rankWaivers(
         netGain !== undefined &&
         (!drop ||
           netGain > drop.netGain ||
-          (netGain === drop.netGain &&
-            (owned.projectedPoints ?? -Infinity) < (dropPoints ?? -Infinity)))
+          (netGain === drop.netGain && value < (dropPoints ?? -Infinity)))
       ) {
         drop = { playerId: owned.id, name: owned.name, netGain };
-        dropPoints = owned.projectedPoints;
+        dropPoints = value;
       }
     }
     return {

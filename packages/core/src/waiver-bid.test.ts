@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { faabBid, regularWeeksLeft } from './waiver-bid.js';
+import { faabBid, pickupWeeksLeft } from './waiver-bid.js';
 
 it('suggests more of the budget for bigger rest-of-season gains, within 1–50%', () => {
   // 3 points a week for 6 weeks = 18 points: about 18% of 100.
@@ -11,7 +11,9 @@ it('suggests more of the budget for bigger rest-of-season gains, within 1–50%'
 });
 
 it('reads the regular season length from either platform', () => {
-  expect(regularWeeksLeft({ settings: { regularSeasonWeeks: 14 } }, 8)).toBe(6);
-  expect(regularWeeksLeft({ settings: { playoff_week_start: 15 } }, 8)).toBe(6);
-  expect(regularWeeksLeft({ settings: {} }, 16)).toBe(0);
+  expect(pickupWeeksLeft({ settings: { regularSeasonWeeks: 14 } }, 8)).toBe(6);
+  expect(pickupWeeksLeft({ settings: { playoff_week_start: 15 } }, 8)).toBe(6);
+  // After the regular season the playoff weeks left count, week 17 being the usual last one.
+  expect(pickupWeeksLeft({ settings: {} }, 14)).toBe(0);
+  expect(pickupWeeksLeft({ settings: {} }, 16)).toBe(2);
 });
