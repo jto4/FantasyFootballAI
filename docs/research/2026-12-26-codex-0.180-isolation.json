@@ -1,0 +1,148 @@
+{
+  "recordedAt": "2026-12-26T16:29:37.183Z",
+  "platform": "darwin",
+  "architecture": "arm64",
+  "node": "v22.23.3",
+  "adapterSha256": "326c8ddc205d0f59bf0e842a9f548b60438362b9bf9bfd9195369a2f06668cb0",
+  "note": "Codex 0.180 behaves as 0.166 did: one byte-for-byte repeat of the supplied instructions and nothing else. An earlier run the same day was recorded as a failure, but Codex was never started: the launcher refuses versions that are not listed.",
+  "fixture": {
+    "version": "codex-cli 0.180.0-alpha.5.1",
+    "executableSha256": "f1216cc853fff4bb8a82febef6aa2b6f5569741df1d35fd69c778127b9e1e268",
+    "passed": true,
+    "authorizationPresent": false,
+    "model": "gpt-6.1-sol",
+    "reasoning": "high",
+    "toolCount": 0,
+    "payloadKeys": [
+      "model",
+      "stream",
+      "input",
+      "tool_choice",
+      "parallel_tool_calls",
+      "reasoning",
+      "store",
+      "include",
+      "prompt_cache_key",
+      "text",
+      "client_metadata"
+    ],
+    "path": "/v1/responses",
+    "toolNames": [],
+    "onlySuppliedText": true,
+    "onlySuppliedInput": true,
+    "repeatedInstructions": 1,
+    "systemPresent": true,
+    "canaryMatches": [],
+    "canaryLeak": false,
+    "skillContext": false,
+    "inputSummary": [
+      {
+        "role": "developer",
+        "type": "message",
+        "content": [
+          {
+            "type": "input_text",
+            "system": true,
+            "prompt": false
+          }
+        ]
+      },
+      {
+        "role": "developer",
+        "type": "message",
+        "content": [
+          {
+            "type": "input_text",
+            "system": true,
+            "prompt": false
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "type": "message",
+        "content": [
+          {
+            "type": "input_text",
+            "system": false,
+            "prompt": true
+          }
+        ]
+      }
+    ],
+    "requestSha256": "e5e39bb2ab943191c55b350ea1a30ed9ef32af98820ee8f78afa06e17eae1527",
+    "globalReadBlocked": true,
+    "mcpFixtureLaunched": false,
+    "sessionPersisted": false,
+    "scope": "Owned fixture home; production isolation arguments; loopback transport only; no authentication or remote inference."
+  },
+  "existingHome": {
+    "version": "codex-cli 0.180.0-alpha.5.1",
+    "executableSha256": "f1216cc853fff4bb8a82febef6aa2b6f5569741df1d35fd69c778127b9e1e268",
+    "passed": true,
+    "authorizationPresent": false,
+    "model": "gpt-6.1-sol",
+    "reasoning": "high",
+    "toolCount": 0,
+    "payloadKeys": [
+      "model",
+      "stream",
+      "input",
+      "tool_choice",
+      "parallel_tool_calls",
+      "reasoning",
+      "store",
+      "include",
+      "prompt_cache_key",
+      "text",
+      "client_metadata"
+    ],
+    "path": "/v1/responses",
+    "toolNames": [],
+    "onlySuppliedText": true,
+    "onlySuppliedInput": true,
+    "repeatedInstructions": 1,
+    "systemPresent": true,
+    "canaryMatches": [],
+    "canaryLeak": false,
+    "skillContext": false,
+    "inputSummary": [
+      {
+        "role": "developer",
+        "type": "message",
+        "content": [
+          {
+            "type": "input_text",
+            "system": true,
+            "prompt": false
+          }
+        ]
+      },
+      {
+        "role": "developer",
+        "type": "message",
+        "content": [
+          {
+            "type": "input_text",
+            "system": true,
+            "prompt": false
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "type": "message",
+        "content": [
+          {
+            "type": "input_text",
+            "system": false,
+            "prompt": true
+          }
+        ]
+      }
+    ],
+    "requestSha256": "b0426c117609b54febdb0dccfb2404df53ac3eb3741e3846080a7746dad5d7c5",
+    "globalReadBlocked": true,
+    "scope": "Existing native home; no fixture files written there; production isolation arguments; loopback transport only; no authentication or remote inference."
+  }
+}

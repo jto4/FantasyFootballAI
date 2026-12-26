@@ -874,10 +874,8 @@ The app had been closed since November 27, so its own saved lines stop at week 1
   page says so.
 - **Old rosters.** Two or more weeks behind the NFL, Home gives no swaps, pickups or starter
   alerts, and Waiver day and trades open with a warning. One week behind is normal before a refresh.
-- **Codex 0.180.0-alpha.5.1 stays blocked.** Both isolation captures failed: no model request
-  reached the capture server, and the fixture did not show the global-instruction read being
-  denied. The Home notice now gives that reason; its error code was not in the shared contract, so
-  the dashboard had replaced it with a generic message.
+- **Codex 0.180.0-alpha.5.1 is verified.** It passed both isolation captures. The first run was
+  misread as a failure because the launcher refused the unlisted version before starting Codex.
 
 ## ESPN weeks, rounds and file size (December 26, 2026)
 

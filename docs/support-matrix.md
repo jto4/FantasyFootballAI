@@ -61,7 +61,9 @@ owner's approval the proof now accepts that one exact repeat and still fails any
 item ([evidence](research/2026-10-28-codex-0.165-isolation.json)).
 On November 3, 2026 `codex-cli 0.166.0-alpha.6` passed both captures the same way and was added
 ([evidence](research/2026-11-03-codex-0.166-isolation.json)).
-On December 26, 2026 `codex-cli 0.180.0-alpha.5.1` failed both captures and was not added.
+On December 26, 2026 `codex-cli 0.180.0-alpha.5.1` passed both captures the same way and was added
+([evidence](research/2026-12-26-codex-0.180-isolation.json)). A first run that day was wrongly recorded
+as a failure: the launcher refuses unlisted versions, so Codex never started. The script now says so.
 
 Current readiness and gates live in [release status](release-status.md). This matrix retains detailed verification evidence; passing fixtures or package smokes do not prove live account behavior or interactive installation.
 

@@ -174,10 +174,15 @@ try {
     '--disable',
     'enable_request_compression',
   );
+  // Outside the try below: a refused launch means nothing was tested, which is not a failed proof.
+  const launch = await isolatedCodexLaunch(executable, args, version).catch((error) => {
+    throw new Error(
+      `Codex was never started, so ${version.trim()} was not tested: ${error.code ?? error.message}. For a new version, add it to newProtocolVersions in a local build, and commit that only if both modes pass.`,
+    );
+  });
   let nativeRejected = false;
   let globalReadBlocked = false;
   try {
-    const launch = await isolatedCodexLaunch(executable, args, version);
     await runLocalAICommand(
       launch.executable,
       launch.args,
