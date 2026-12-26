@@ -39,8 +39,12 @@ export interface TradeIdea {
   theirGain: number;
 }
 
-const active = (rows: PlayerAdviceEvidence[]) =>
-  rows.filter((p) => !isInactiveFootballStatus(p.status) && p.weeklyGameStatus !== 'bye');
+/** Players who can fill a spot, plus locked starters: a game that has begun keeps his spot taken. */
+const active = (rows: PlayerAdviceEvidence[], locked?: ReadonlySet<string>) =>
+  rows.filter(
+    (p) =>
+      locked?.has(p.id) || (!isInactiveFootballStatus(p.status) && p.weeklyGameStatus !== 'bye'),
+  );
 
 function rosters(league: LeagueConnection, evidence: PlayerAdviceEvidence[]) {
   const byId = new Map(evidence.map((p) => [p.id, p]));
@@ -67,7 +71,7 @@ const points = (
   roster: PlayerAdviceEvidence[],
   locked?: ReadonlySet<string>,
 ): Scored | undefined => {
-  const lineup = optimizeLineup(active(roster), league.settings.roster_positions, locked);
+  const lineup = optimizeLineup(active(roster, locked), league.settings.roster_positions, locked);
   if (!lineup.assignments.length) return;
   return {
     points: lineup.assignments.reduce((sum, row) => sum + row.points, 0),

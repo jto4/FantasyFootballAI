@@ -210,14 +210,17 @@ export function buildFantasyAdvicePlan(
       );
     warnings.push(...slots.warnings);
   } else if (request.mode === 'lineup') {
-    const activeRoster = roster.filter((player) => !isInactiveFootballStatus(player.status));
     const kept = keptStarterIds(
       league,
       team.id,
       request.week ?? (league.settings.currentWeek as number | undefined),
-      activeRoster,
+      roster,
     );
     const locked = kept.all;
+    // The platform locks a starter once his game begins, even one hurt in it, so he keeps his spot.
+    const activeRoster = roster.filter(
+      (player) => locked.has(player.id) || !isInactiveFootballStatus(player.status),
+    );
     plan.lineup = strategyLineup(
       league,
       team.id,
@@ -350,8 +353,14 @@ export function buildFantasyAdvicePlan(
       : undefined;
     if (request.dropPlayerId && !drop)
       throw new Error('Choose an owned player to drop. Refresh rosters if ownership changed.');
+    const waiverLocked = keptStarterIds(
+      league,
+      team.id,
+      request.week ?? (league.settings.currentWeek as number | undefined),
+      roster,
+    ).all;
     const active = (rows: PlayerAdviceEvidence[]) =>
-      rows.filter((p) => !isInactiveFootballStatus(p.status));
+      rows.filter((p) => waiverLocked.has(p.id) || !isInactiveFootballStatus(p.status));
     const available = players.filter(
       (player) => !rosteredIds.has(player.id) && !rosteredNames.has(playerNameKey(player.name)),
     );
@@ -365,12 +374,6 @@ export function buildFantasyAdvicePlan(
       );
     if (request.candidateIds?.some((id) => !selected.some((player) => player.id === id)))
       throw new Error('At least one selected waiver player is already rostered in this snapshot.');
-    const waiverLocked = keptStarterIds(
-      league,
-      team.id,
-      request.week ?? (league.settings.currentWeek as number | undefined),
-      roster,
-    ).all;
     plan.lineup = optimizeLineup(active(roster), league.settings.roster_positions, waiverLocked);
     const baseline = plan.lineup.complete && completeRoster ? plan.lineup.points : undefined;
     if (baseline !== undefined)

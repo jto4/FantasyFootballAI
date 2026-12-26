@@ -521,13 +521,15 @@ export function createWeeklyService(
       const reason =
         team && weekGames.length && !game
           ? ('bye' as const)
-          : gameDay === 'Out' && !isInactiveFootballStatus(status)
+          : gameDay === 'Out' && (!isInactiveFootballStatus(status) || /^doubtful$/i.test(status!))
             ? ('inactive' as const)
-            : isInactiveFootballStatus(status)
-              ? ('out' as const)
-              : /^doubtful$/i.test(status ?? '') || gameDay === 'Doubtful'
-                ? ('doubtful' as const)
-                : undefined;
+            : /^doubtful$/i.test(status ?? '')
+              ? ('doubtful' as const)
+              : isInactiveFootballStatus(status)
+                ? ('out' as const)
+                : gameDay === 'Doubtful'
+                  ? ('doubtful' as const)
+                  : undefined;
       if (!reason) continue;
       if (kickoff !== undefined && kickoff <= asOf) continue;
       const replacement =

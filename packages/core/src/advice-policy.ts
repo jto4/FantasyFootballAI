@@ -25,10 +25,7 @@ export function adviceDecisionPolicy(
     if (
       !bet ||
       bet.wins + bet.losses < 8 ||
-      players.some(
-        (player) =>
-          isInactiveFootballStatus(player.status) || /^doubtful$/i.test(player.status ?? ''),
-      )
+      players.some((player) => isInactiveFootballStatus(player.status))
     ) {
       return {
         maximumVerdict: 'insufficient',

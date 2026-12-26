@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { PlayerAdviceEvidence } from './advice-types.js';
 import type { LeagueConnection } from './domain-types.js';
+import { weeklyGameWithheldWarning } from './advice-warnings.js';
 import { findTrades, rankWaivers } from './roster-moves.js';
 
 const player = (id: string, position: string, points?: number): PlayerAdviceEvidence => ({
@@ -136,4 +137,25 @@ it('never suggests dropping a player whose value is unknown', () => {
     evidence,
   );
   expect(day.candidates[0]!.drop).toMatchObject({ playerId: 'rb-bench', netGain: 8 });
+});
+
+it('offers no pickup for a spot held by an injured starter whose game has begun', () => {
+  const connected = {
+    ...league({ me: ['qb1', 'rb1', 'wr1'] }),
+    matchups: [{ week: 5, teams: [{ teamId: 'me', starters: ['qb1', 'rb1', 'wr1'] }] }],
+  };
+  const hurt = { ...player('rb1', 'RB'), status: 'Injured Reserve' };
+  const evidence = (warnings: string[]) => [
+    player('qb1', 'QB', 18),
+    { ...hurt, warnings },
+    player('wr1', 'WR', 12),
+    player('fa-rb', 'RB', 14),
+    { ...player('fa-wr', 'WR', 20), status: 'Doubtful' },
+  ];
+  const locked = rankWaivers(connected, 'me', evidence([weeklyGameWithheldWarning]));
+  expect(locked.baseline).toBe(30);
+  expect(locked.candidates.some((c) => (c.gain ?? 0) > 0)).toBe(false);
+  // Doubtful players do not play, so one is never a pickup for this week.
+  const open = rankWaivers(connected, 'me', evidence([]));
+  expect(open.candidates.some((c) => c.playerId === 'fa-wr')).toBe(false);
 });

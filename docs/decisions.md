@@ -889,3 +889,6 @@ The app had been closed since November 27, so its own saved lines stop at week 1
   chance of leading, because later weeks are not projected.
 - **Size.** League reads and saved files may be 16 MB. A 12-team roster read was 6.1 MB by week 16;
   the old 2 MB limit on automatic refreshes would have dropped rosters without an error.
+- **Locked and Doubtful players.** A starter hurt during his game stays in his spot, because the
+  platform locks him. Doubtful counts as out: 0 of 129 skill players listed Doubtful took a snap
+  (72 in 2024, 29 in 2025, 28 in 2026), against about 60% of Questionable ones.

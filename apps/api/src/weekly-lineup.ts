@@ -89,7 +89,7 @@ export function weeklyMatchup(input: {
         estimate !== undefined
           ? projectionRange(position, estimate, fantasyOutcomeSpread)
           : undefined;
-      // A starter listed Out (or inactive, on reserve) has no estimate; he scores zero, so he
+      // A starter listed Out or Doubtful (or inactive, on reserve) has no estimate; he scores zero, so he
       // counts as zero in the team total and win chance instead of hiding them.
       const out =
         week === leagueWeek &&
@@ -236,7 +236,6 @@ export function benchReplacement(
       footballPosition(evidence.position ?? '') !== position ||
       evidence.projectedPoints === undefined ||
       isInactiveFootballStatus(evidence.status) ||
-      /^doubtful$/i.test(evidence.status ?? '') ||
       evidence.warnings.includes(weeklyGameWithheldWarning)
     )
       continue;
@@ -247,11 +246,6 @@ export function benchReplacement(
 }
 
 /**
- * The lineup optimizer's swap for a starter. The briefing pairs players who can share a slot, but
- * a cross-position pairing may rely on another starter moving, so with several changes it is
- * trusted only at the same position; otherwise the caller falls back to the bench.
- */
-/**
  * Weeks the saved roster trails the NFL, once that is too many to advise from. One week behind is
  * normal before Tuesday's refresh; two or more means waivers, trades and drops are missing, so
  * swaps and pickups would be about a team the owner no longer has.
@@ -261,6 +255,11 @@ export function rosterWeeksBehind(nflWeek: number, leagueWeek: number): number |
   return behind >= 2 ? behind : undefined;
 }
 
+/**
+ * The lineup optimizer's swap for a starter. The briefing pairs players who can share a slot, but
+ * a cross-position pairing may rely on another starter moving, so with several changes it is
+ * trusted only at the same position; otherwise the caller falls back to the bench.
+ */
 export function plannedReplacement(
   changes: WeeklyBriefing['lineup']['changes'],
   starterId: string,
@@ -283,7 +282,7 @@ export function satOut(input: {
   inBoxScore: boolean;
 }) {
   if (input.inBoxScore || footballPosition(input.position) === 'DST') return false;
-  return isInactiveFootballStatus(input.status) || /^doubtful$/i.test(input.status?.trim() ?? '');
+  return isInactiveFootballStatus(input.status);
 }
 
 /**

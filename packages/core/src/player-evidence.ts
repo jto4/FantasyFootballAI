@@ -801,7 +801,7 @@ export function buildPlayerEvidence(input: PlayerEvidenceInput): PlayerAdviceEvi
         `Recorded status is ${player.status}; omitted from active-lineup estimates. Confirm current availability.`,
       );
       delete evidence.projectedPoints;
-    } else if (player.status && /questionable|doubtful|pup|nfi/i.test(player.status))
+    } else if (player.status && /questionable|pup|nfi/i.test(player.status))
       evidence.warnings.push(
         `Recorded availability flag: ${player.status}. Recheck before kickoff.`,
       );

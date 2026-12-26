@@ -619,3 +619,24 @@ it('keeps a starter whose game has begun locked without blocking advice on the o
       .maximumVerdict,
   ).not.toBe('insufficient');
 });
+
+it('keeps an injured starter in his spot once his game has begun', () => {
+  const connected = structuredClone(league);
+  connected.teams[0]!.roster!.push({ id: 'bench', name: 'bench', position: 'WR' });
+  connected.teams[0]!.rosterSize = 3;
+  connected.matchups = [{ week: 5, teams: [{ teamId: 'mine', starters: ['qb', 'wr'] }] }];
+  const hurt = player('wr', 'WR', 0);
+  hurt.status = 'Injured Reserve';
+  delete hurt.projectedPoints;
+  const request = { mode: 'lineup' as const, leagueId: league.id, teamId: 'mine', week: 5 };
+  const starters = () =>
+    buildFantasyAdvicePlan(
+      connected,
+      request,
+      [player('qb', 'QB', 20), hurt, player('bench', 'WR', 9)],
+      asOf,
+    ).lineup?.assignments.map((row) => row.playerId);
+  expect(starters()).toEqual(['qb', 'bench']);
+  hurt.warnings = [weeklyGameWithheldWarning];
+  expect(starters()?.sort()).toEqual(['qb', 'wr']);
+});

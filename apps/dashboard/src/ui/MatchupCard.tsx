@@ -189,7 +189,10 @@ export function MatchupCard({
                       ) : mine?.started ? (
                         'Played'
                       ) : mine?.out ? (
-                        <span className="matchup-out" title="Listed Out: counted as zero">
+                        <span
+                          className="matchup-out"
+                          title="Listed Out or Doubtful: counted as zero"
+                        >
                           Out · 0
                         </span>
                       ) : (
@@ -202,7 +205,10 @@ export function MatchupCard({
                       ) : theirs?.started ? (
                         'Played'
                       ) : theirs?.out ? (
-                        <span className="matchup-out" title="Listed Out: counted as zero">
+                        <span
+                          className="matchup-out"
+                          title="Listed Out or Doubtful: counted as zero"
+                        >
                           Out · 0
                         </span>
                       ) : (
