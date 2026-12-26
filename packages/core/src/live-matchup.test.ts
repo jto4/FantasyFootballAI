@@ -125,3 +125,24 @@ it('counts a starter listed Out before his game as zero, not as an unknown estim
   );
   expect(withheld.you.projectedFinal).toBeUndefined();
 });
+
+it('adds earlier weeks of a multi-week round to the score, projection and win chance', () => {
+  const play = (earlierPoints?: number) =>
+    liveMatchup(
+      {
+        you: {
+          teamId: 'a',
+          name: 'A',
+          points: 10,
+          ...(earlierPoints !== undefined ? { earlierPoints } : {}),
+          starters: starters('y', ['TEN']),
+        },
+        opponent: { teamId: 'b', name: 'B', points: 10, starters: starters('o', ['CLE']) },
+      },
+      games,
+    );
+  const carried = play(50);
+  expect(carried.you).toMatchObject({ points: 60, earlierPoints: 50, projectedFinal: 70 });
+  expect(play().winChance).toBeCloseTo(0.5, 5);
+  expect(carried.winChance).toBeGreaterThan(0.95);
+});

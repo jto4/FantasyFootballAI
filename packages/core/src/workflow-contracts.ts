@@ -577,14 +577,20 @@ export function isLeagueConnection(value: unknown): value is LeagueConnection {
         (matchup) =>
           record(matchup) &&
           boundedNumber(matchup.week, 1, 30, true) &&
+          (matchup.roundWeeks === undefined ||
+            (Array.isArray(matchup.roundWeeks) &&
+              matchup.roundWeeks.length <= 4 &&
+              matchup.roundWeeks.every((week) => boundedNumber(week, 1, 30, true)))) &&
           Array.isArray(matchup.teams) &&
           matchup.teams.length <= 200 &&
           matchup.teams.every(
             (team) =>
               record(team) &&
               text(team.teamId, 256) &&
-              (team.points === undefined ||
-                (typeof team.points === 'number' && Number.isFinite(team.points))) &&
+              [team.points, team.earlierPoints].every(
+                (points) =>
+                  points === undefined || (typeof points === 'number' && Number.isFinite(points)),
+              ) &&
               ['playerIds', 'starters'].every(
                 (key) => team[key] === undefined || stringList(team[key], 200, 256),
               ),

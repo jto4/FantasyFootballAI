@@ -1,7 +1,7 @@
 import { record, type LiveMatchup } from '@sidekick/core';
 import { PlayerName } from './PlayerCard';
 import { useApi } from './hooks/useApi';
-import { points, type MatchupSide, type WeeklyBriefing } from './weekly-briefing';
+import { points, roundText, type MatchupSide, type WeeklyBriefing } from './weekly-briefing';
 
 type LiveReport = { matchupWeek?: number; matchup?: LiveMatchup };
 const isLiveReport = (x: unknown): x is LiveReport =>
@@ -97,22 +97,24 @@ export function MatchupCard({
   const chance = underway ? liveMatchup?.winChance : matchup.winProbability;
   const rows = Math.max(you.starters.length, opponent.starters.length);
   const stale = matchup.week !== briefing.week;
+  const round = roundText(matchup.week, matchup.roundWeeks);
+  const unfinished = matchup.week < (matchup.roundWeeks?.at(-1) ?? matchup.week);
   return (
     <section className="matchup-card" aria-labelledby="matchup-card-title">
-      <p className="section-overline">WEEK {matchup.week} MATCHUP</p>
+      <p className="section-overline">{round.title} MATCHUP</p>
       <h3 id="matchup-card-title">
         {edge === undefined
           ? `${you.name} vs ${opponent.name}`
           : Math.abs(edge) < 1
             ? 'Projected to be close'
             : edge > 0
-              ? `You’re projected to win by ${points(edge)}`
-              : `You’re projected to lose by ${points(-edge)}`}
+              ? `You’re projected to ${unfinished ? 'lead' : 'win'} by ${points(edge)}`
+              : `You’re projected to ${unfinished ? 'trail' : 'lose'} by ${points(-edge)}`}
       </h3>
       {chance !== undefined && (
         <div className="matchup-chance">
           <p>
-            <strong>{Math.round(chance * 100)}%</strong> chance you win
+            <strong>{Math.round(chance * 100)}%</strong> {round.chance}
           </p>
           <span className="matchup-chance-bar" aria-hidden="true">
             <span style={{ width: `${Math.round(chance * 100)}%` }} />
@@ -135,10 +137,11 @@ export function MatchupCard({
       {!underway && matchup.ifFixed && (
         <p className="matchup-fixed">
           With the suggested lineup: <strong>{points(matchup.ifFixed.projected)}</strong> projected,{' '}
-          <strong>{Math.round(matchup.ifFixed.winProbability * 100)}%</strong> chance you win.
+          <strong>{Math.round(matchup.ifFixed.winProbability * 100)}%</strong> {round.chance}.
         </p>
       )}
       {waiting && <p className="matchup-note">Games are under way; checking live scores…</p>}
+      {round.note && <p className="matchup-note">{round.note}</p>}
       {stale && (
         <p className="matchup-note">
           From the league’s week {matchup.week} data; update the league for week {briefing.week}.

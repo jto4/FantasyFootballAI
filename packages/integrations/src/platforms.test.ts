@@ -427,6 +427,8 @@ describe('ESPN league connector', () => {
           });
         if (url.includes('view=mRoster'))
           return json({
+            // Late-season roster reads pass 6 MB; a 2 MB limit used to drop every roster.
+            unusedStats: 'x'.repeat(6_500_000),
             teams: [
               {
                 id: 1,

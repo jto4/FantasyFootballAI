@@ -21,9 +21,21 @@ export interface LiveStarterInput {
   out?: true;
 }
 
+export interface LiveSideInput {
+  teamId: string;
+  name: string;
+  /** This week's platform score. */
+  points?: number;
+  /** Scored in earlier weeks of the same matchup round. */
+  earlierPoints?: number;
+  starters: LiveStarterInput[];
+}
+
 export interface LiveSide {
   teamId: string;
   name: string;
+  /** From earlier weeks of a multi-week round; already included in `points`. */
+  earlierPoints?: number;
   /**
    * Score so far: the platform's when it has one, otherwise the sum of starters' box-score points
    * (undefined if any started starter could not be scored).
@@ -66,8 +78,8 @@ function normal(z: number) {
  */
 export function liveMatchup(
   sides: {
-    you: { teamId: string; name: string; points?: number; starters: LiveStarterInput[] };
-    opponent: { teamId: string; name: string; points?: number; starters: LiveStarterInput[] };
+    you: LiveSideInput;
+    opponent: LiveSideInput;
   },
   games: { home: string; away: string; state: 'pre' | 'in' | 'post'; detail: string }[],
   byeTeams: string[] = [],
@@ -103,10 +115,12 @@ export function liveMatchup(
     const boxScore = started.every((s) => s.livePoints !== undefined)
       ? Math.round(started.reduce((sum, s) => sum + s.livePoints!, 0) * 100) / 100
       : undefined;
-    const points = input.points ?? boxScore;
+    const week = input.points ?? boxScore;
+    const points = week === undefined ? undefined : week + (input.earlierPoints ?? 0);
     return {
       teamId: input.teamId,
       name: input.name,
+      ...(input.earlierPoints !== undefined ? { earlierPoints: input.earlierPoints } : {}),
       ...(points !== undefined
         ? { points, scoreSource: input.points !== undefined ? 'platform' : 'box-score' }
         : {}),

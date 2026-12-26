@@ -4,6 +4,8 @@ export type WeeklyBriefing = {
   lineup: {
     complete: boolean;
     points?: number;
+    /** The part of `points` from earlier weeks of a multi-week round. */
+    earlierPoints?: number;
     comparedWeek?: number;
     changes: {
       slot: string;
@@ -24,6 +26,8 @@ export type WeeklyBriefing = {
   rosterWeeksBehind?: number;
   matchup?: {
     week: number;
+    /** Set when the round spans several NFL weeks, such as a two-week playoff. */
+    roundWeeks?: number[];
     you: MatchupSide;
     opponent: MatchupSide;
     winProbability?: number;
@@ -64,6 +68,7 @@ function isMatchupSide(x: unknown): x is MatchupSide {
     text(x.teamId, 256) &&
     text(x.name, 500) &&
     (x.points === undefined || finite(x.points)) &&
+    (x.earlierPoints === undefined || finite(x.earlierPoints)) &&
     (x.projected === undefined || finite(x.projected)) &&
     Array.isArray(x.starters) &&
     x.starters.length <= 30 &&
@@ -121,6 +126,9 @@ export function isWeeklyBriefing(value: unknown): value is WeeklyBriefing {
     (value.matchup === undefined ||
       (record(value.matchup) &&
         Number.isInteger(value.matchup.week) &&
+        (value.matchup.roundWeeks === undefined ||
+          (Array.isArray(value.matchup.roundWeeks) &&
+            value.matchup.roundWeeks.every(Number.isInteger))) &&
         isMatchupSide(value.matchup.you) &&
         isMatchupSide(value.matchup.opponent) &&
         (value.matchup.winProbability === undefined ||
@@ -131,3 +139,22 @@ export function isWeeklyBriefing(value: unknown): value is WeeklyBriefing {
 }
 
 export const points = (value: number) => value.toFixed(1);
+
+/** A round over several weeks is not settled until its last one, so its win chance is a lead. */
+export function roundText(week: number, roundWeeks: number[] | undefined) {
+  const last = roundWeeks?.at(-1);
+  const first = roundWeeks?.[0];
+  return {
+    title: first !== undefined && last !== undefined ? `WEEKS ${first}–${last}` : `WEEK ${week}`,
+    chance:
+      last !== undefined && week < last ? `chance you lead after week ${week}` : 'chance you win',
+    ...(first !== undefined && last !== undefined
+      ? {
+          note:
+            week < last
+              ? `This round covers weeks ${first}–${last}. The projection stops at week ${week}; scores add up until week ${last} ends.`
+              : `This round covers weeks ${first}–${last}. Scores include the earlier week${roundWeeks!.length > 2 ? 's' : ''}.`,
+        }
+      : {}),
+  };
+}

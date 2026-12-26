@@ -32,8 +32,8 @@ export function EspnSnapshotImport({
     : undefined;
   async function load() {
     if (!file || !id || disabled) return;
-    if (file.size > 6 * 1024 * 1024) {
-      setError('Choose an ESPN JSON file smaller than 6 MB.');
+    if (file.size > 16 * 1024 * 1024) {
+      setError('Choose an ESPN JSON file smaller than 16 MB.');
       return;
     }
     onBusy(true);

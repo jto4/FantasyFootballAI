@@ -6,6 +6,7 @@ import { formatDateTime } from './date-format';
 import { LoadingStatus } from './LoadFeedback';
 import { ErrorNotice } from './ErrorNotice';
 import { formatOptional } from './number-format';
+import { roundText } from './weekly-briefing';
 
 type LiveReport = {
   leagueName: string;
@@ -15,6 +16,7 @@ type LiveReport = {
   importedAt?: string;
   gamesAvailable: boolean;
   matchupWeek?: number;
+  roundWeeks?: number[];
   matchup?: LiveMatchup;
   history?: ChancePoint[];
 };
@@ -24,6 +26,8 @@ const isLiveReport = (x: unknown): x is LiveReport =>
   typeof x.leagueName === 'string' &&
   typeof x.week === 'number' &&
   typeof x.gamesAvailable === 'boolean' &&
+  (x.roundWeeks === undefined ||
+    (Array.isArray(x.roundWeeks) && x.roundWeeks.every(Number.isInteger))) &&
   (x.matchup === undefined || (record(x.matchup) && record(x.matchup.you)));
 const points = (n?: number) => formatOptional(n);
 /** ESPN's "11/9 - 8:15 PM EST" written the way the rest of the app writes dates. */
@@ -187,6 +191,7 @@ export function LivePage({
     };
   }, [league?.id, teamId]);
   const live = report?.matchup;
+  const round = report && roundText(report.matchupWeek ?? report.week, report.roundWeeks);
   return (
     <div className="live-page">
       <div className="page-title-block">
@@ -244,8 +249,8 @@ export function LivePage({
           {live.winChance !== undefined && (
             <section className="live-chance" aria-label="Win chance">
               <p>
-                <strong>{Math.round(live.winChance * 100)}%</strong> chance you win (bragging rights
-                not included)
+                <strong>{Math.round(live.winChance * 100)}%</strong> {round?.chance} (bragging
+                rights not included)
               </p>
               <span className="live-chance-bar" aria-hidden="true">
                 <span style={{ width: `${Math.round(live.winChance * 100)}%` }} />
@@ -257,6 +262,7 @@ export function LivePage({
               {report.history && <WinChanceChart history={report.history} />}
             </section>
           )}
+          {round?.note && <p className="live-sub">{round.note}</p>}
           {report.matchupWeek !== undefined && report.matchupWeek !== report.week && (
             <p className="live-sub">
               Scores aren’t shown: the league data is from week {report.matchupWeek}. Update the

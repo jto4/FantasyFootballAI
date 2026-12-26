@@ -878,3 +878,14 @@ The app had been closed since November 27, so its own saved lines stop at week 1
   reached the capture server, and the fixture did not show the global-instruction read being
   denied. The Home notice now gives that reason; its error code was not in the shared contract, so
   the dashboard had replaced it with a generic message.
+
+## ESPN weeks, rounds and file size (December 26, 2026)
+
+- **Week.** ESPN's live response has no `currentScoringPeriod`, and `currentMatchupPeriod` counts
+  matchup rounds. With two-week playoffs that read NFL week 16 as 14. `espnCurrentWeek` uses the
+  scoring period first; the round number is the last resort.
+- **Rounds.** A matchup keeps this week's score apart from `earlierPoints` in the same round. Home
+  and Live add them together, and before the round's last week the win chance is labelled as the
+  chance of leading, because later weeks are not projected.
+- **Size.** League reads and saved files may be 16 MB. A 12-team roster read was 6.1 MB by week 16;
+  the old 2 MB limit on automatic refreshes would have dropped rosters without an error.

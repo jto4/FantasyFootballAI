@@ -78,6 +78,27 @@ const lineupSlots: Record<number, string> = {
   24: 'OP',
 };
 
+/**
+ * A 12-team roster read carries every player's weekly stats and grows all season: 6.1 MB by week
+ * 16. The saved-file import allows the same size.
+ */
+export const espnLeagueMaxBytes = 16 * 1024 * 1024;
+
+/**
+ * The NFL week a league response describes. `currentMatchupPeriod` counts matchup rounds, which
+ * fall behind the NFL week once a round spans two weeks, so it is only the last resort.
+ */
+export function espnCurrentWeek(raw: unknown): number | undefined {
+  const data = asRecord(raw);
+  const status = asRecord(data?.status);
+  return (
+    boundedInteger(status?.currentScoringPeriod, 1, 30) ??
+    boundedInteger(data?.scoringPeriodId, 1, 30) ??
+    boundedInteger(status?.latestScoringPeriod, 1, 30) ??
+    boundedInteger(status?.currentMatchupPeriod, 1, 30)
+  );
+}
+
 export class EspnConnector implements LeagueConnector {
   platform = 'espn' as const;
   constructor(
@@ -92,13 +113,9 @@ export class EspnConnector implements LeagueConnector {
     const raw = await fetchJson(
       `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${season}/segments/0/leagues/${encodeURIComponent(id)}?view=mTeam&view=mSettings&view=mMatchupScore`,
       this.sessionCookie ? { headers: { cookie: this.sessionCookie } } : undefined,
+      { maxResponseBytes: espnLeagueMaxBytes },
     );
-    const currentWeek = boundedInteger(
-      asRecord(asRecord(raw)?.status)?.currentScoringPeriod ??
-        asRecord(asRecord(raw)?.status)?.currentMatchupPeriod,
-      1,
-      30,
-    );
+    const currentWeek = espnCurrentWeek(raw);
     const supplemental = await espnSupplementalData(id, season, currentWeek, this.sessionCookie);
     return normalizeEspnLeague(raw, id, season, supplemental);
   }
@@ -128,11 +145,7 @@ export function normalizeEspnLeague(
   const status = asRecord(data.status);
   const responseSeason = boundedInteger(data.seasonId, 2000, 2099);
   const matchupPeriod = boundedInteger(status?.currentMatchupPeriod, 1, 30);
-  const currentWeek = boundedInteger(
-    status?.currentScoringPeriod ?? status?.currentMatchupPeriod,
-    1,
-    30,
-  );
+  const currentWeek = espnCurrentWeek(data);
   const seasonComplete = booleanOrUndefined(status?.isExpired);
   const scheduleSettings = asRecord(settings.scheduleSettings);
   const scoringSettings = asRecord(settings.scoringSettings);
@@ -220,9 +233,14 @@ export function normalizeEspnLeague(
     matchupPeriod,
     regularMatchupPeriods,
   );
-  const matchups = espnCurrentWeekMatchups(data.schedule, matchupPeriod)?.map((m) => ({
+  const roundWeeks = espnRoundWeeks(scheduleSettings?.matchupPeriods, matchupPeriod, currentWeek);
+  const matchups = espnCurrentWeekMatchups(
+    data.schedule,
+    matchupPeriod,
+    currentWeek,
+    roundWeeks,
+  )?.map((m) => ({
     ...m,
-    week: currentWeek ?? m.week,
     teams: m.teams.map((t) => {
       const roster = teams.find((team) => team.id === t.teamId)?.roster;
       return {
@@ -317,6 +335,7 @@ async function espnSupplementalData(
     const raw = await fetchJson(
       `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${season}/segments/0/leagues/${encodeURIComponent(leagueId)}?view=mRoster&view=mDraftDetail&scoringPeriodId=${scoringPeriod}`,
       sessionCookie ? { headers: { cookie: sessionCookie } } : undefined,
+      { maxResponseBytes: espnLeagueMaxBytes },
     );
     return asRecord(raw);
   } catch {
@@ -402,28 +421,64 @@ function espnUpcomingSchedule(
   });
 }
 
+/** NFL weeks of the current matchup round when it spans several, such as a two-week playoff. */
+function espnRoundWeeks(
+  rawPeriods: unknown,
+  matchupPeriod: number | undefined,
+  currentWeek: number | undefined,
+): number[] | undefined {
+  const weeks = matchupPeriod === undefined ? undefined : asRecord(rawPeriods)?.[matchupPeriod];
+  if (!Array.isArray(weeks) || weeks.length < 2 || weeks.length > 4) return undefined;
+  const valid = weeks.flatMap((week) => boundedInteger(week, 1, 30) ?? []);
+  return valid.length === weeks.length && currentWeek !== undefined && valid.includes(currentWeek)
+    ? valid.sort((a, b) => a - b)
+    : undefined;
+}
+
+/** `points` is this week's score; a longer round also carries what each side scored before it. */
 function espnCurrentWeekMatchups(
   rawSchedule: unknown,
+  matchupPeriod: number | undefined,
   currentWeek: number | undefined,
+  roundWeeks: number[] | undefined,
 ): NonNullable<LeagueConnection['matchups']> | undefined {
-  if (!Array.isArray(rawSchedule) || currentWeek === undefined) return undefined;
+  if (!Array.isArray(rawSchedule) || matchupPeriod === undefined) return undefined;
+  const week = currentWeek ?? matchupPeriod;
+  const earlierWeeks = roundWeeks?.filter((w) => w < week) ?? [];
   const matchups = rawSchedule.flatMap((entry) => {
     const row = asRecord(entry);
-    if (!row || numberOrUndefined(row.matchupPeriodId) !== currentWeek) return [];
+    if (!row || numberOrUndefined(row.matchupPeriodId) !== matchupPeriod) return [];
     const home = asRecord(row.home);
     const away = asRecord(row.away);
     const homeId = numberOrUndefined(home?.teamId);
     const awayId = numberOrUndefined(away?.teamId);
     if (homeId === undefined || awayId === undefined) return [];
-    const homePoints = numberOrUndefined(home?.totalPointsLive ?? home?.totalPoints);
-    const awayPoints = numberOrUndefined(away?.totalPointsLive ?? away?.totalPoints);
+    const side = (id: number, team: Record<string, unknown> | undefined) => {
+      const byWeek = asRecord(team?.pointsByScoringPeriod);
+      const earlier = earlierWeeks.map((w) => numberOrUndefined(byWeek?.[w]));
+      const points = roundWeeks
+        ? numberOrUndefined(byWeek?.[week])
+        : numberOrUndefined(team?.totalPointsLive ?? team?.totalPoints);
+      return {
+        known: earlier.every((value) => value !== undefined),
+        team: {
+          teamId: String(id),
+          ...(points !== undefined ? { points } : {}),
+          ...(earlier.length
+            ? { earlierPoints: earlier.reduce<number>((sum, value) => sum + (value ?? 0), 0) }
+            : {}),
+        },
+      };
+    };
+    const homeSide = side(homeId, home);
+    const awaySide = side(awayId, away);
+    // Without the earlier scores a second-week lead would be wrong, so show no matchup.
+    if (!homeSide.known || !awaySide.known) return [];
     return [
       {
-        week: currentWeek,
-        teams: [
-          { teamId: String(homeId), ...(homePoints !== undefined ? { points: homePoints } : {}) },
-          { teamId: String(awayId), ...(awayPoints !== undefined ? { points: awayPoints } : {}) },
-        ],
+        week,
+        ...(roundWeeks ? { roundWeeks } : {}),
+        teams: [homeSide.team, awaySide.team],
       },
     ];
   });

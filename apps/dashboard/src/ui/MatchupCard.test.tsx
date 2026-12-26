@@ -57,3 +57,20 @@ it('shows the pre-kickoff win chance and each starter’s likely range', () => {
   );
   expect(without).not.toContain('chance you win');
 });
+
+it('says a multi-week round is not decided until its last week', () => {
+  const card = (week: number) => {
+    const value = {
+      ...briefing,
+      week,
+      matchup: { ...briefing.matchup!, week, roundWeeks: [16, 17] },
+    };
+    expect(isWeeklyBriefing(value)).toBe(true);
+    return renderToStaticMarkup(createElement(MatchupCard, { briefing: value }));
+  };
+  expect(card(16)).toContain('WEEKS 16–17 MATCHUP');
+  expect(card(16)).toContain('chance you lead after week 16');
+  expect(card(16)).toContain('projected to lead by');
+  expect(card(17)).toContain('chance you win');
+  expect(card(17)).toContain('Scores include the earlier week.');
+});

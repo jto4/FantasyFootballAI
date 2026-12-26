@@ -137,9 +137,14 @@ export interface PlayerProjection {
 
 export interface WeeklyMatchup {
   week: number;
+  /** Every NFL week of the round when it spans more than one, such as a two-week playoff. */
+  roundWeeks?: number[];
   teams: Array<{
     teamId: string;
+    /** This week's score only. */
     points?: number;
+    /** Scored in earlier weeks of the same round; the round is decided on both together. */
+    earlierPoints?: number;
     playerIds?: string[];
     starters?: string[];
   }>;

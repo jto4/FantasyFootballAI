@@ -1,4 +1,5 @@
 import type { LeagueConnection, PlayerProjection } from '@sidekick/core';
+import { espnCurrentWeek } from './platforms/espn.js';
 import { asRecord, boundedInteger, numberOrUndefined } from './platforms/shared.js';
 
 /** Keep publisher-applied estimates separate from historical scoring/model forecasts.
@@ -11,9 +12,8 @@ export function espnSnapshotWeeklyProjections(
 ): PlayerProjection[] {
   const data = asRecord(raw),
     settings = asRecord(data?.settings),
-    scoring = asRecord(settings?.scoringSettings),
-    status = asRecord(data?.status);
-  const week = boundedInteger(status?.currentScoringPeriod ?? status?.currentMatchupPeriod, 1, 18);
+    scoring = asRecord(settings?.scoringSettings);
+  const week = boundedInteger(espnCurrentWeek(data), 1, 18);
   if (
     !data ||
     String(data.id) !== league.id ||

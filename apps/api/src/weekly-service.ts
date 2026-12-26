@@ -111,6 +111,8 @@ export interface WeeklyBriefing {
   rosterWeeksBehind?: number;
   matchup?: {
     week: number;
+    /** Set when the round spans several NFL weeks; the win chance is then for the lead so far. */
+    roundWeeks?: number[];
     you: MatchupSide;
     opponent: MatchupSide;
     /** Chance you outscore the opponent, before any starter's game begins (see Live after). */
@@ -123,8 +125,10 @@ export interface WeeklyBriefing {
 export interface MatchupSide {
   teamId: string;
   name: string;
-  /** Platform-recorded score; may be live during games. */
+  /** Platform-recorded score for the round so far; may be live during games. */
   points?: number;
+  /** The part of `points` from earlier weeks of a multi-week round. */
+  earlierPoints?: number;
   starters: {
     id: string;
     name: string;
@@ -765,7 +769,10 @@ export function createWeeklyService(
       teamId: side.teamId,
       name: side.name,
       ...(currentScores && side.points !== undefined && !base.imported
-        ? { points: side.points }
+        ? { points: side.points - (side.earlierPoints ?? 0) }
+        : {}),
+      ...(currentScores && side.earlierPoints !== undefined
+        ? { earlierPoints: side.earlierPoints }
         : {}),
       starters: side.starters.map((s) => {
         const nflTeam = team(s.id);
@@ -793,6 +800,7 @@ export function createWeeklyService(
       ...base,
       gamesAvailable: Boolean(sameWeek && board?.games.length),
       matchupWeek: summary.matchup.week,
+      ...(summary.matchup.roundWeeks ? { roundWeeks: summary.matchup.roundWeeks } : {}),
       matchup,
       history,
     };

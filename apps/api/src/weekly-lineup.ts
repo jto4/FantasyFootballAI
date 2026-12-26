@@ -114,27 +114,30 @@ export function weeklyMatchup(input: {
       return index < 0 ? order.length : index;
     };
     players.sort((a, b) => rank(a.position) - rank(b.position));
-    const projected = projectedTeamTotal(players, entry.points);
+    const earlier = entry.earlierPoints ?? 0;
+    const weekTotal = projectedTeamTotal(players, entry.points);
+    const projected = weekTotal === undefined ? undefined : weekTotal + earlier;
     return {
       teamId: entry.teamId,
       name: league.teams.find((t) => t.id === entry.teamId)?.name ?? entry.teamId,
-      ...(entry.points !== undefined ? { points: entry.points } : {}),
+      ...(entry.points !== undefined ? { points: entry.points + earlier } : {}),
+      ...(entry.earlierPoints !== undefined ? { earlierPoints: earlier } : {}),
       starters: players,
       ...(projected !== undefined ? { projected } : {}),
     };
   };
   if (!current || current.teams.length !== 2) return undefined;
-  if (!current || current.teams.length !== 2) return undefined;
   const you = side(current.teams.find((t) => t.teamId === teamId)!);
   const opponent = side(current.teams.find((t) => t.teamId !== teamId)!);
+  const settled = { you: you.earlierPoints ?? 0, opponent: opponent.earlierPoints ?? 0 };
   // Pre-kickoff only: once games start, Live tracks the score as it changes.
   const pregame = [...you.starters, ...opponent.starters].every((p) => !p.started);
   const chance =
     pregame && you.starters.length && opponent.starters.length
       ? matchupWinProbability(
           [
-            { settled: 0, remaining: you.starters.filter((p) => !p.out) },
-            { settled: 0, remaining: opponent.starters.filter((p) => !p.out) },
+            { settled: settled.you, remaining: you.starters.filter((p) => !p.out) },
+            { settled: settled.opponent, remaining: opponent.starters.filter((p) => !p.out) },
           ],
           fantasyOutcomeSpread,
           matchupVarianceScale,
@@ -160,20 +163,22 @@ export function weeklyMatchup(input: {
     pregame && chance !== undefined && fixedStarters.length === optimal?.assignments.length
       ? matchupWinProbability(
           [
-            { settled: 0, remaining: fixedStarters },
-            { settled: 0, remaining: opponent.starters.filter((p) => !p.out) },
+            { settled: settled.you, remaining: fixedStarters },
+            { settled: settled.opponent, remaining: opponent.starters.filter((p) => !p.out) },
           ],
           fantasyOutcomeSpread,
           matchupVarianceScale,
         )
       : undefined;
-  const fixedTotal = projectedTeamTotal(fixedStarters, you.points);
+  const fixedWeek = projectedTeamTotal(fixedStarters, undefined);
+  const fixedTotal = fixedWeek === undefined ? undefined : fixedWeek + settled.you;
   const ifFixed =
     fixedChance !== undefined && fixedTotal !== undefined
       ? { projected: fixedTotal, winProbability: fixedChance }
       : undefined;
   return {
     week: current.week,
+    ...(current.roundWeeks ? { roundWeeks: current.roundWeeks } : {}),
     you,
     opponent,
     ...(chance !== undefined ? { winProbability: chance } : {}),

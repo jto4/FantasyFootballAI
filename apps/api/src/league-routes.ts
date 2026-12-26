@@ -1,5 +1,5 @@
 import express, { Router } from 'express';
-import { normalizeEspnLeague } from '@sidekick/integrations';
+import { espnLeagueMaxBytes, normalizeEspnLeague } from '@sidekick/integrations';
 import { prunePreferences, isLeagueConnection } from '@sidekick/core';
 import {
   isValidEspnSeason,
@@ -24,7 +24,7 @@ export function createLeagueRouter(dependencies: LeagueRouteDependencies): Route
 
   router.post(
     '/api/leagues/import/espn',
-    express.raw({ type: 'application/octet-stream', limit: '6mb' }),
+    express.raw({ type: 'application/octet-stream', limit: espnLeagueMaxBytes }),
     async (req, res) => {
       const id = req.query.league,
         season = Number(req.query.season);

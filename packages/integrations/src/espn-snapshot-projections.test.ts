@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { isLeagueConnection } from '@sidekick/core';
+import { describe, expect, it } from 'vitest';
 import { normalizeEspnLeague } from './platforms/espn.js';
 import { espnSnapshotWeeklyProjections } from './espn-snapshot-projections.js';
 const at = '2026-10-16T00:30:00Z';
@@ -125,4 +126,45 @@ it('rejects actual stats, duplicate forecasts, wrong periods/identities and inco
   const raw = snapshot(),
     l = normalizeEspnLeague(raw, '123', 2026, raw);
   expect(espnSnapshotWeeklyProjections({ ...raw, id: 456 }, l, at)).toEqual([]);
+});
+describe('a two-week playoff round', () => {
+  // ESPN's real shape: no currentScoringPeriod, and matchup round 14 covers NFL weeks 16 and 17.
+  const playoff = (week: number, byWeek: Record<string, number> | undefined) => {
+    const raw = snapshot();
+    return {
+      ...raw,
+      scoringPeriodId: week,
+      status: { currentMatchupPeriod: 14, latestScoringPeriod: week },
+      settings: {
+        ...raw.settings,
+        scheduleSettings: { matchupPeriodCount: 11, matchupPeriods: { '14': [16, 17] } },
+      },
+      schedule: [
+        {
+          matchupPeriodId: 14,
+          home: { teamId: 1, totalPointsLive: 999, pointsByScoringPeriod: byWeek },
+          away: { teamId: 2, totalPointsLive: 999, pointsByScoringPeriod: { '16': 80, '17': 5 } },
+        },
+      ],
+    };
+  };
+  const league = (raw: unknown) => normalizeEspnLeague(raw, '123', 2026, raw);
+
+  it('uses the NFL week, not the round number, and keeps the weeks apart', () => {
+    const first = league(playoff(16, { '16': 35.1 }));
+    expect(first.settings.currentWeek).toBe(16);
+    expect(first.matchups?.[0]).toMatchObject({ week: 16, roundWeeks: [16, 17] });
+    expect(first.matchups?.[0]?.teams[0]).toMatchObject({ teamId: '1', points: 35.1 });
+    expect(first.matchups?.[0]?.teams[0]).not.toHaveProperty('earlierPoints');
+    const second = league(playoff(17, { '16': 100, '17': 12 }));
+    expect(second.matchups?.[0]?.teams).toMatchObject([
+      { points: 12, earlierPoints: 100 },
+      { points: 5, earlierPoints: 80 },
+    ]);
+    expect(isLeagueConnection(second)).toBe(true);
+  });
+
+  it('shows no matchup when the first week’s score is missing', () => {
+    expect(league(playoff(17, undefined)).matchups).toBeUndefined();
+  });
 });

@@ -138,7 +138,7 @@ export { ImsgClient, ImsgChannel, isImsgChatGuid, resolveImsgExecutable } from '
 export { resolveVerificationProfile } from './verification-profile.js';
 export { PublicPredictionMarketData } from './prediction-market-data.js';
 
-export { normalizeEspnLeague } from './platforms/espn.js';
+export { espnLeagueMaxBytes, normalizeEspnLeague } from './platforms/espn.js';
 export { espnSnapshotWeeklyProjections } from './espn-snapshot-projections.js';
 export { AnthropicProvider, defaultClaudeModel } from './anthropic-ai.js';
 export { PublicNflScoreboard, parseNflScoreboard, type LiveNflGame } from './nfl-scoreboard.js';

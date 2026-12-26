@@ -1,7 +1,11 @@
 import { fetchRetryingJson } from '../http.js';
 
-export async function fetchJson(url: string, init?: RequestInit): Promise<unknown> {
-  return fetchRetryingJson(url, init);
+export async function fetchJson(
+  url: string,
+  init?: RequestInit,
+  options?: { maxResponseBytes?: number },
+): Promise<unknown> {
+  return fetchRetryingJson(url, init, options);
 }
 
 export function asRecord(value: unknown): Record<string, unknown> | undefined {
