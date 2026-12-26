@@ -14,6 +14,9 @@ it and add a short line to "Completed (summary)"; add a dated review only when
 
 Recent passes, newest first. Details are in `decisions.md` and the dated reviews.
 
+- December 26 (app review): this season's trade and dynasty values stop at the league's last week and
+  skip players on injured reserve; Start/sit calls toss-ups; Home shows starters' points once games
+  start; waivers show next week's gap; pickers lead with useful players. See `decisions.md`.
 - December 26 (Home): swaps worth under a point are toss-ups, not the top card; a gap next week goes
   there instead. See `decisions.md`.
 - December 26 (projections): games played without a stat count as zero in weekly projections too

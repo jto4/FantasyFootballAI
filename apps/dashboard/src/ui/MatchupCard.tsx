@@ -13,7 +13,10 @@ type LiveReport = { matchupWeek?: number; matchup?: LiveMatchup };
 const isLiveReport = (x: unknown): x is LiveReport =>
   record(x) &&
   (x.matchup === undefined ||
-    (record(x.matchup) && record(x.matchup.you) && record(x.matchup.opponent)));
+    (record(x.matchup) &&
+      [x.matchup.you, x.matchup.opponent].every(
+        (side) => record(side) && Array.isArray(side.starters) && side.starters.every(record),
+      )));
 
 type Score = { name: string; points?: number; projected?: number };
 function Side({ side, align }: { side: Score; align: 'start' | 'end' }) {
@@ -56,6 +59,31 @@ function Estimate({ starter }: { starter: MatchupSide['starters'][number] }) {
   );
 }
 
+/** One starter's cell: his estimate, his points once his game starts, or zero when he is out. */
+function Outcome({
+  starter,
+  live,
+}: {
+  starter: MatchupSide['starters'][number];
+  live?: LiveMatchup['you']['starters'][number] | undefined;
+}) {
+  if (starter.out || live?.out)
+    return (
+      <span className="matchup-out" title="Not playing: counted as zero">
+        Out · 0
+      </span>
+    );
+  if (starter.estimate !== undefined) return <Estimate starter={starter} />;
+  if (!starter.started) return <>—</>;
+  if (live?.livePoints === undefined) return <>Played</>;
+  return (
+    <>
+      {points(live.livePoints)}
+      <span className="matchup-range"> {live.state === 'in' ? 'so far' : 'final'}</span>
+    </>
+  );
+}
+
 /**
  * Head-to-head view of the league's current week; never mixes in another week's estimates. Once
  * any starter's game has begun, the score, projection and win chance come from Live (NFL box
@@ -89,6 +117,12 @@ export function MatchupCard({
   if (!matchup) return null;
   const { you, opponent } = matchup;
   const liveMatchup = live?.matchup && live.matchupWeek === matchup.week ? live.matchup : undefined;
+  const scores = new Map(
+    [...(liveMatchup?.you.starters ?? []), ...(liveMatchup?.opponent.starters ?? [])].map((p) => [
+      p.id,
+      p,
+    ]),
+  );
   const score = (side: MatchupSide, other?: LiveMatchup['you']): Score =>
     other
       ? {
@@ -195,36 +229,10 @@ export function MatchupCard({
                       ) : null}
                     </td>
                     <td className="matchup-estimate">
-                      {mine?.estimate !== undefined ? (
-                        <Estimate starter={mine} />
-                      ) : mine?.started ? (
-                        'Played'
-                      ) : mine?.out ? (
-                        <span
-                          className="matchup-out"
-                          title="Listed Out or Doubtful: counted as zero"
-                        >
-                          Out · 0
-                        </span>
-                      ) : (
-                        '—'
-                      )}
+                      {mine && <Outcome starter={mine} live={scores.get(mine.id)} />}
                     </td>
                     <td className="matchup-estimate">
-                      {theirs?.estimate !== undefined ? (
-                        <Estimate starter={theirs} />
-                      ) : theirs?.started ? (
-                        'Played'
-                      ) : theirs?.out ? (
-                        <span
-                          className="matchup-out"
-                          title="Listed Out or Doubtful: counted as zero"
-                        >
-                          Out · 0
-                        </span>
-                      ) : (
-                        '—'
-                      )}
+                      {theirs && <Outcome starter={theirs} live={scores.get(theirs.id)} />}
                     </td>
                     <td>
                       {theirs ? (

@@ -99,7 +99,7 @@ export function createDynastyService(deps: DynastyDependencies) {
     const { league, team } = found;
     const preferences = deps.store.settingsSnapshot?.().preferences;
     const format = leagueFormat(league, preferences);
-    const { context, bios } = await load(league);
+    const { context, bios, week } = await load(league);
     const warnings: string[] = [];
     const roster = team.roster ?? [];
     const valued = (players: RosterPlayer[]) =>
@@ -151,7 +151,7 @@ export function createDynastyService(deps: DynastyDependencies) {
     const board = rookieBoard(context, dynastySettings, { rookieSeason, rosteredBy });
     // A draft plan needs the class that will be drafted: next spring's once the NFL has picked
     // it, or this year's before any games. In season, this year's rookies are already rostered.
-    const drafting = rookieSeason > context.season || context.remainingGames >= 17;
+    const drafting = rookieSeason > context.season || week === 1;
     const plan = drafting
       ? rookiePlan(context, league, team.id, board, needs(context, mine, league), rookieSeason)
       : undefined;

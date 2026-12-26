@@ -88,6 +88,7 @@ export function PlayerPicker({
               <small>
                 {player.position}
                 {player.nflTeam ? ` · ${player.nflTeam}` : ''}
+                {player.status ? ` · ${player.status}` : ''}
               </small>
             </span>
           </label>

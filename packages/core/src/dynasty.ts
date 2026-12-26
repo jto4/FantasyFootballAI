@@ -7,6 +7,8 @@ import {
 import type { FootballDataSnapshot, PlayerGameStats } from './advice-types.js';
 import type { LeagueConnection, RosterPlayer } from './domain-types.js';
 import type { UserPreferences } from './preferences.js';
+import { isInactiveFootballStatus } from './player-availability.js';
+import { seasonFinalWeek } from './season-end.js';
 
 /**
  * Dynasty and keeper values: what a player is worth over the next seasons, not only this one.
@@ -235,7 +237,19 @@ export function buildDynastyContext(input: {
   const completedWeeks = Math.max(0, Math.min(regularSeasonWeeks, Math.floor(input.week) - 1));
   // Each team plays 17 games in 18 weeks.
   const gamesPerWeek = 17 / regularSeasonWeeks;
-  const remainingGames = (regularSeasonWeeks - completedWeeks) * gamesPerWeek;
+  // This season ends with the fantasy league, often a week before the NFL's.
+  const remainingWeeks = Math.max(
+    0,
+    Math.min(regularSeasonWeeks, seasonFinalWeek(league) ?? regularSeasonWeeks) - completedWeeks,
+  );
+  const remainingGames = remainingWeeks * gamesPerWeek;
+  // Injured reserve costs at least four games; anyone else ruled out misses this one.
+  const missedWeeks = (status: string | undefined) =>
+    /^(injured reserve|ir|pup|nfi)$/i.test(status?.trim() ?? '')
+      ? 4
+      : isInactiveFootballStatus(status)
+        ? 1
+        : 0;
   const possibleNow = completedWeeks * gamesPerWeek;
   const rowsById = new Map<string, PlayerGameStats[]>();
   for (const row of input.data.players) {
@@ -278,6 +292,8 @@ export function buildDynastyContext(input: {
     last: SeasonLine;
     ratio?: number;
     young: boolean;
+    /** Games he can still play this season. */
+    restGames: number;
   }
   const work: Work[] = [];
   const ratios: Record<DynastyPosition, number[]> = { QB: [], RB: [], WR: [], TE: [] };
@@ -307,6 +323,7 @@ export function buildDynastyContext(input: {
       current,
       last,
       ...(ratio !== undefined && Number.isFinite(ratio) && ratio > 0 ? { ratio } : {}),
+      restGames: Math.max(0, remainingWeeks - missedWeeks(player.status)) * gamesPerWeek,
       young: bio?.rookieSeason !== undefined && bio.rookieSeason >= season - 1,
     });
   }
@@ -342,7 +359,7 @@ export function buildDynastyContext(input: {
     const restPpg = weight * leaguePpg + ((1 - weight) * ((prior ?? 0) * ratio)) / 17;
     const availability = possible ? Math.min(1, games / possible) : prior === undefined ? 0 : 0.8;
     const seasons: Seasons = [
-      round1(restPpg * remainingGames * availability),
+      round1(restPpg * w.restGames * availability),
       ...future.map((f) => round1(weight * f.model + (1 - weight) * f.prior)),
     ] as Seasons;
     return { w, seasons, weight, future };

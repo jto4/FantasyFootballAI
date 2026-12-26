@@ -126,6 +126,25 @@ describe('league format', () => {
 });
 
 describe('dynasty values', () => {
+  it('ends this season with the league and gives a player on injured reserve nothing more', () => {
+    const late = (settings: Record<string, unknown>, status?: string) =>
+      buildDynastyContext({
+        league: { ...league, settings: { ...league.settings, ...settings } },
+        players: players.map((p) => (p.id === 'young' && status ? { ...p, status } : p)),
+        data: { players: rows },
+        bios: { byGsis: bios, byEspn: new Map() },
+        settings: dynastySettings,
+        season: 2026,
+        week: 16,
+      });
+    expect(late({}).remainingGames).toBeCloseTo(2.8);
+    expect(late({ seasonFinalWeek: 17 }).remainingGames).toBeCloseTo(1.9);
+    expect(late({ seasonFinalWeek: 15 }).remainingGames).toBe(0);
+    expect(late({}).values.get('young')!.seasons[0]).toBeGreaterThan(0);
+    const hurt = late({}, 'Injured Reserve').values.get('young')!;
+    expect(hurt.seasons[0]).toBe(0);
+    expect(hurt.seasons[1]).toBe(late({}).values.get('young')!.seasons[1]);
+  });
   it('values youth over age at equal production and prices out retired players', () => {
     const young = context.values.get('young')!;
     const old = context.values.get('old')!;

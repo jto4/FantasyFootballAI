@@ -451,6 +451,10 @@ export function WeeklyHome({
                             );
                           })}
                         </ul>
+                      ) : briefing?.lineup.complete && !briefing.rosterWeeksBehind ? (
+                        <p className="weekly-answer">
+                          No pickup adds a point or more to your lineup this week.
+                        </p>
                       ) : null}
                       <p>
                         {briefing?.rosterWeeksBehind

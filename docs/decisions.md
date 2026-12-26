@@ -951,3 +951,15 @@ Home no longer presents swaps that gain less than one point in total as advice. 
 53.7% at 0.5–1 point and 56.0% at 1–1.5. The lineup check still lists the toss-up, and the owner can
 still make the swap. The top card then goes to a spot nobody healthy can fill next week, ahead of a
 pickup for this week.
+
+## App review: league end, toss-ups and pickers (December 26, 2026)
+
+- **This season's value ends with the league.** Dynasty and trade-calculator values counted NFL week
+  18 even when the fantasy league ends in week 17. They now stop at the league's last week. Players
+  on injured reserve lose at least four weeks, and others ruled out lose one, so a player who cannot
+  return adds nothing this season. Later seasons are unchanged.
+- **One cutoff for toss-ups.** `tossUpPoints` (1) also covers Start/sit verdicts and Home's pickups.
+  The waiver page still lists smaller gains, but not ones that round to zero, and shows next week's
+  empty spots because its ranking covers this week only.
+- **Player pickers** open on the best recent scorers, taking turns by position, with injured players
+  last and their designation shown.

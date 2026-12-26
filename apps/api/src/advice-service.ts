@@ -1,11 +1,10 @@
-import { nflSeasonFor } from '@sidekick/core';
+import { notableStatus, nflSeasonFor } from '@sidekick/core';
 import { freezeForecastProtocol } from './forecast-protocol.js';
 import { randomUUID } from 'node:crypto';
 import {
   buildAdviceReadiness,
   type AdviceDataReadiness,
   type PlayerPropLines,
-  playerNameKey,
   adviceDecisionPolicy,
   enforceAdviceDecisionPolicy,
   analyzeBetHistory,
@@ -56,7 +55,7 @@ import {
 import type { LocalStore } from './store.js';
 import { promptDataBlock } from './prompt-data.js';
 import { adviceReasoningInstructions } from './advice-prompts.js';
-import { pickablePlayers, playerPool } from './advice-player-pool.js';
+import { orderPickable, pickablePlayers, playerPool } from './advice-player-pool.js';
 import { reconcileAdviceSelection } from './advice-selection.js';
 import { projectionSourceId } from './projections.js';
 import { budgetAdviceEvidence, compactAdviceEvidence } from './advice-evidence-budget.js';
@@ -252,13 +251,19 @@ export function createAdviceService(deps: AdviceDependencies) {
       // Drafts keep everyone: rookies have no games yet.
       players: (['betting', 'draft-plan', 'draft-review'].includes(request.mode)
         ? loaded.players
-        : pickablePlayers(loaded.players, loaded.league, loaded.data, loaded.week)
+        : orderPickable(
+            pickablePlayers(loaded.players, loaded.league, loaded.data, loaded.week),
+            loaded.league,
+            loaded.data,
+            loaded.week,
+          )
       ).map((player) => ({
         id: player.id,
         name: player.name,
         position: player.position ?? '',
         ...(player.nflTeam ? { nflTeam: player.nflTeam } : {}),
         ...(owner.get(player.id) ? { teamId: owner.get(player.id)! } : {}),
+        ...(notableStatus(player.status) ? { status: notableStatus(player.status)! } : {}),
       })),
       games: loaded.data.games
         .filter(
@@ -1108,22 +1113,20 @@ export function createAdviceService(deps: AdviceDependencies) {
   /** Names for player pickers (Personalize): the league's pool, no AI provider involved. */
   async function playerList(leagueId: string) {
     const loaded = await load({ mode: 'waivers', leagueId });
-    // Players with games this season first, so pickers do not open on long-idle names.
-    const played = new Set(
-      loaded.data.players
-        .filter((row) => row.season === loaded.season)
-        .map((row) => playerNameKey(row.name)),
-    );
-    const active = (name: string) => (played.has(playerNameKey(name)) ? 0 : 1);
     return {
-      players: pickablePlayers(loaded.players, loaded.league, loaded.data, loaded.week)
-        .sort((a, b) => active(a.name) - active(b.name))
+      players: orderPickable(
+        pickablePlayers(loaded.players, loaded.league, loaded.data, loaded.week),
+        loaded.league,
+        loaded.data,
+        loaded.week,
+      )
         .slice(0, 5_000)
         .map((player) => ({
           id: player.id,
           name: player.name,
           position: player.position ?? '',
           ...(player.nflTeam ? { nflTeam: player.nflTeam } : {}),
+          ...(notableStatus(player.status) ? { status: notableStatus(player.status)! } : {}),
         })),
     };
   }

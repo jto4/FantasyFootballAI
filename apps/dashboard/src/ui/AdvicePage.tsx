@@ -1,5 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
+  seasonFinalWeek,
   isAdviceOptions,
   isAdviceDataReadiness,
   type AdviceDataReadiness,
@@ -70,7 +71,9 @@ export function AdvicePage({
   const [teamId, setTeamId] = useState(preferredTeamId ?? league?.teams[0]?.id ?? '');
   const [tradeTeamId, setTradeTeamId] = useState(league?.teams[1]?.id ?? '');
   const [week, setWeek] = useState('');
-  const [tradeThroughWeek, setTradeThroughWeek] = useState('18');
+  const [tradeThroughWeek, setTradeThroughWeek] = useState<string>();
+  // The league's own last week until the owner types another.
+  const throughWeek = tradeThroughWeek ?? String((league && seasonFinalWeek(league)) ?? 18);
   const [view, setView] = useState<'decision' | 'history' | 'research' | 'signals'>(initialView);
   const [pendingProp, setPendingProp] = useState(peekPropHandoff);
   const [candidates, setCandidates] = useState<string[]>([]);
@@ -302,7 +305,7 @@ export function AdvicePage({
       ? { candidateIds: candidates }
       : {}),
     ...(mode === 'trade'
-      ? { tradeTeamId, giveIds: give, receiveIds: receive, throughWeek: Number(tradeThroughWeek) }
+      ? { tradeTeamId, giveIds: give, receiveIds: receive, throughWeek: Number(throughWeek) }
       : {}),
     ...(mode === 'waivers' && mine.some((p) => p.id === dropPlayerId) ? { dropPlayerId } : {}),
     ...(betting
@@ -671,7 +674,7 @@ export function AdvicePage({
             {['draft-plan', 'draft-review', 'trade'].includes(mode) && (
               <p>
                 {mode === 'trade'
-                  ? `We estimate remaining points for ${options?.season ?? 'this season'}, weeks ${options?.week ?? 'the current week'}–${tradeThroughWeek}, from public stats and the NFL schedule when enough history is available. Already-earned points are excluded.`
+                  ? `We estimate remaining points for ${options?.season ?? 'this season'}, weeks ${options?.week ?? 'the current week'}–${throughWeek}, from public stats and the NFL schedule when enough history is available. Already-earned points are excluded.`
                   : 'We estimate season points from public stats and the NFL schedule when enough history is available. Estimates assume the player’s recorded role continues.'}{' '}
                 Matching scoring-confirmed imports take priority and can cover missing estimates.{' '}
                 <button
@@ -691,7 +694,7 @@ export function AdvicePage({
                   min={options?.week ?? 1}
                   max="18"
                   required
-                  value={tradeThroughWeek}
+                  value={throughWeek}
                   onChange={(event) => {
                     setTradeThroughWeek(event.target.value);
                     changed();

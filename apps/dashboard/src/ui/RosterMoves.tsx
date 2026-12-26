@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { record, type TradeIdea, type WaiverDay } from '@sidekick/core';
+import { record, tossUpPoints, type TradeIdea, type WaiverDay } from '@sidekick/core';
+import { WeekAheadCard, isWeekAhead } from './WeekAheadCard';
 import { MoveReview, type MoveRequest } from './MoveReview';
 import { useApi } from './hooks/useApi';
 import { LoadingStatus } from './LoadFeedback';
@@ -42,6 +43,8 @@ export function WaiverDayPanel({
     team,
     isWaiverDay,
   );
+  // The ranking covers this week only, so a spot nobody can fill next week is shown beside it.
+  const ahead = useReport('/api/advice/week-ahead', league, team, isWeekAhead);
   return (
     <section className="roster-moves" aria-label="Waiver day">
       <h3>Waiver day</h3>
@@ -64,6 +67,7 @@ export function WaiverDayPanel({
               {w}
             </p>
           ))}
+          <WeekAheadCard data={ahead.data} />
           {data.noUpgrade && (
             <p className="roster-moves-verdict">
               <strong>No pickup improves your lineup this week.</strong> Nobody available beats your
@@ -91,7 +95,7 @@ export function WaiverDayPanel({
                     </th>
                     <td>{points(c.projected).slice(1)}</td>
                     {!data.noUpgrade && (
-                      <td className={(c.drop?.netGain ?? 0) > 0 ? 'gain' : undefined}>
+                      <td className={(c.drop?.netGain ?? 0) >= tossUpPoints ? 'gain' : undefined}>
                         {c.drop
                           ? points(c.drop.netGain)
                           : c.gain !== undefined
@@ -141,7 +145,7 @@ export function WaiverDayPanel({
           <p className="roster-moves-note">
             {data.noUpgrade
               ? 'The best free agents at each position you start. Waiver order isn’t available from league imports.'
-              : 'Changes are this week’s best-lineup estimate after the add and drop. Waiver order isn’t available from league imports.'}
+              : 'Changes are this week’s best-lineup estimate after the add and drop; under a point is a toss-up. Waiver order isn’t available from league imports.'}
           </p>
         </>
       )}

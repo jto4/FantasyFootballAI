@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { record, type LeagueConnection } from '@sidekick/core';
+import {
+  isInactiveFootballStatus,
+  notableStatus,
+  record,
+  type LeagueConnection,
+} from '@sidekick/core';
 import { requestJson } from './api-client';
 import { useApi } from './hooks/useApi';
 import { PlayerPicker } from './PlayerPicker';
@@ -30,11 +35,15 @@ type Comparison = {
   slots: number;
   players: Row[];
   recommended?: string;
+  /** The best two are less than a point apart. */
+  tossUp?: true;
   note?: string;
 };
 const isComparison = (x: unknown): x is Comparison =>
   record(x) && Array.isArray(x.players) && typeof x.week === 'number';
-type Pool = { players: { id: string; name: string; position: string; nflTeam?: string }[] };
+type Pool = {
+  players: { id: string; name: string; position: string; nflTeam?: string; status?: string }[];
+};
 const isPool = (x: unknown): x is Pool => record(x) && Array.isArray(x.players);
 
 const num = (n: number) => formatNumber(n);
@@ -60,14 +69,18 @@ export function ComparePage({
   const [busy, setBusy] = useState(false);
   const roster = league?.teams.find((t) => t.id === teamId)?.roster ?? [];
   const mine = new Set(roster.map((p) => p.id));
+  const sits = (p: { status?: string }) => Number(isInactiveFootballStatus(p.status));
   const players = [
-    ...roster.map((p) => ({
-      id: p.id,
-      name: p.name,
-      position: p.position ?? '',
-      ...(p.nflTeam ? { nflTeam: p.nflTeam } : {}),
-      teamId: teamId!,
-    })),
+    ...[...roster]
+      .sort((a, b) => sits(a) - sits(b))
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        position: p.position ?? '',
+        ...(p.nflTeam ? { nflTeam: p.nflTeam } : {}),
+        ...(notableStatus(p.status) ? { status: notableStatus(p.status)! } : {}),
+        teamId: teamId!,
+      })),
     ...(pool?.players ?? []).filter((p) => !mine.has(p.id)),
   ];
   async function compare(ids: string[]) {
@@ -148,10 +161,13 @@ export function ComparePage({
         <section className="compare-result" aria-label="Comparison">
           {result.recommended && (
             <p className="compare-verdict">
-              Start <strong>{result.players.find((p) => p.id === result.recommended)?.name}</strong>
-              {result.players.some((p) => p.winChance !== undefined)
-                ? ' for the best chance to win this week.'
-                : ' for the most expected points.'}
+              {result.tossUp ? 'Toss-up: ' : 'Start '}
+              <strong>{result.players.find((p) => p.id === result.recommended)?.name}</strong>
+              {result.tossUp
+                ? ' is less than a point ahead, too close to call. Go with your gut.'
+                : result.players.some((p) => p.winChance !== undefined)
+                  ? ' for the best chance to win this week.'
+                  : ' for the most expected points.'}
             </p>
           )}
           {result.note && <p className="compare-note">{result.note}</p>}

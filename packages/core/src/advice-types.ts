@@ -485,7 +485,15 @@ export interface AdvicePerceptionEvidence {
 export interface AdviceOptions {
   season: number;
   week: number;
-  players: { id: string; name: string; position: string; nflTeam?: string; teamId?: string }[];
+  players: {
+    id: string;
+    name: string;
+    position: string;
+    nflTeam?: string;
+    teamId?: string;
+    /** Injury designation, when he has one. */
+    status?: string;
+  }[];
   games: FootballGame[];
   warnings: string[];
   model: string;

@@ -1,8 +1,11 @@
 import {
+  defensePlayerIdentity,
   footballPosition,
+  isInactiveFootballStatus,
   nflTeamKey,
   playerNameKey,
   propHistoryIdentityResolver,
+  scoreHistoricalGame,
   slotPosition,
   starterSlots,
   type FootballDataSnapshot,
@@ -118,4 +121,47 @@ export function pickablePlayers(
     if (startable.size && !startable.has(position)) return false;
     return !checkHistory || position === 'DST' || played.has(playerNameKey(player.name));
   });
+}
+
+/**
+ * Picker order: the best recent scorers first, taking turns by position so quarterbacks do not
+ * fill the list, and players who cannot play this week last.
+ */
+export function orderPickable(
+  players: RosterPlayer[],
+  league: LeagueConnection | undefined,
+  data: FootballDataSnapshot,
+  week: number,
+): RosterPlayer[] {
+  if (!league) return players;
+  const recent = new Map<string, number>();
+  for (const row of data.players) {
+    if (row.season !== data.season || row.seasonType !== 'REG' || row.week < week - 5) continue;
+    const position = footballPosition(row.position);
+    const key = position === 'DST' ? row.playerId : `${playerNameKey(row.name)}:${position}`;
+    recent.set(key, (recent.get(key) ?? 0) + (scoreHistoricalGame(league, row).points ?? 0));
+  }
+  const scored = players.map((player) => {
+    const position = footballPosition(player.position);
+    const key =
+      position === 'DST'
+        ? (defensePlayerIdentity(player) ?? '')
+        : `${playerNameKey(player.name)}:${position}`;
+    return {
+      player,
+      position,
+      points: recent.get(key) ?? -Infinity,
+      sits: isInactiveFootballStatus(player.status) ? 1 : 0,
+    };
+  });
+  const turns = new Map<string, number>();
+  return scored
+    .sort((a, b) => a.sits - b.sits || (a.points === b.points ? 0 : b.points - a.points))
+    .map((row) => {
+      const turn = turns.get(row.position) ?? 0;
+      turns.set(row.position, turn + 1);
+      return { ...row, turn };
+    })
+    .sort((a, b) => a.sits - b.sits || a.turn - b.turn)
+    .map((row) => row.player);
 }

@@ -1,4 +1,5 @@
 import {
+  tossUpPoints,
   buildFantasyAdvicePlan,
   buildPlayerEvidence,
   nflTeamKey,
@@ -337,7 +338,7 @@ export function createWeeklyService(
         ...(evidence?.validUntil ? { validUntil: evidence.validUntil } : {}),
       }));
     const waivers = ((!behind && waiverPlan?.candidates) || [])
-      .filter((candidate) => (candidate.value ?? 0) > 0)
+      .filter((candidate) => (candidate.value ?? 0) >= tossUpPoints)
       .slice(0, 3)
       .map((candidate) => ({
         id: candidate.playerId,
@@ -392,7 +393,6 @@ export function createWeeklyService(
     const nextKickoff = kickoffs.length ? Math.min(...kickoffs) : undefined;
     return { summary, byId, roster, nextKickoff };
   }
-  /** Preloads public stats and the player catalog so Advice opens without a cold download. */
   /**
    * Records this week's projection for every player on the selected roster so the accuracy
    * scorecard fills without saved advice. With imported projections, the app's own projection is
@@ -1045,16 +1045,19 @@ export function createWeeklyService(
         inLineup: matchup?.you.starters.some((s) => s.id === p.id) ?? false,
       };
     });
-    const pick = [...rows]
+    const [pick, next] = [...rows]
       .filter((r) => !r.started && r.expected !== undefined)
       .sort(
         (a, b) => (b.winChance ?? 0) - (a.winChance ?? 0) || (b.expected ?? 0) - (a.expected ?? 0),
-      )[0];
+      );
     return {
       week: summary.week,
       slots,
       players: rows,
       ...(pick && sameSpot ? { recommended: pick.id } : {}),
+      ...(pick && next && sameSpot && Math.abs(pick.expected! - next.expected!) < tossUpPoints
+        ? { tossUp: true as const }
+        : {}),
       ...(!sameSpot
         ? {
             note: 'These players can’t fill the same lineup spot, so there is no start/sit call. Compare players who share a position or a flex spot.',

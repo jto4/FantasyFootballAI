@@ -202,7 +202,8 @@ export function rankWaivers(
     (a, b) =>
       (b.drop?.netGain ?? -Infinity) - (a.drop?.netGain ?? -Infinity) || b.projected - a.projected,
   );
-  const helps = candidates.filter((c) => (c.drop?.netGain ?? c.gain ?? 0) > 0);
+  // Anything smaller would be listed as “+0.0”.
+  const helps = candidates.filter((c) => (c.drop?.netGain ?? c.gain ?? 0) >= 0.05);
   // With no upgrade, the highest projections would be whichever position scores most (a page of
   // quarterbacks); the best at each position you can start is the useful list, with no drop.
   const startable = new Set(
