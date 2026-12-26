@@ -246,6 +246,16 @@ export function benchReplacement(
  * a cross-position pairing may rely on another starter moving, so with several changes it is
  * trusted only at the same position; otherwise the caller falls back to the bench.
  */
+/**
+ * Weeks the saved roster trails the NFL, once that is too many to advise from. One week behind is
+ * normal before Tuesday's refresh; two or more means waivers, trades and drops are missing, so
+ * swaps and pickups would be about a team the owner no longer has.
+ */
+export function rosterWeeksBehind(nflWeek: number, leagueWeek: number): number | undefined {
+  const behind = nflWeek - leagueWeek;
+  return behind >= 2 ? behind : undefined;
+}
+
 export function plannedReplacement(
   changes: WeeklyBriefing['lineup']['changes'],
   starterId: string,

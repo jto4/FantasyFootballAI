@@ -875,7 +875,9 @@ function replacementQuarterbackFit(league) {
 }
 
 // Blending toward saved closing prop lines (--lines=<GET /api/props/lines output>): each share of
-// the gap, through the real projection path, with ESPN on the same players as the benchmark.
+// the gap, through the real projection path, with ESPN on the same players as the benchmark. The
+// share is chosen on the first half of the weeks and tested on the rest; bias (projected − actual)
+// is reported because a line is a median and scoring is skewed, so low error can hide a low total.
 function propLineCheck(league, file) {
   const lines = new Map();
   for (const item of JSON.parse(readFileSync(file, 'utf8')).items) {
@@ -926,27 +928,77 @@ function propLineCheck(league, file) {
     if (actual === undefined || at(0) === undefined) continue;
     const f = espn.get(`${row.week}:${playerNameKey(row.name)}:${nflTeamKey(row.team)}`);
     const espnPoints = f ? score(league, { ...row, stats: { ...zeros, ...f.stats } }) : undefined;
-    cases.push({ week: row.week, actual, at, espnPoints });
+    cases.push({ week: row.week, pos, actual, at, espnPoints });
   }
   const r = (x) => Math.round(x * 1000) / 1000;
-  const mae = (list, weight) =>
-    list.reduce((s, c) => s + Math.abs(c.actual - c.at(weight)), 0) / list.length;
+  const shares = [0, 0.2, 0.4, 0.6, 0.8, 1];
+  // Each case's projection is computed once per share and reused below.
+  for (const c of cases) c.by = Object.fromEntries(shares.map((s) => [s, c.at(s)]));
+  const mae = (list, share) =>
+    list.reduce((s, c) => s + Math.abs(c.actual - c.by[share]), 0) / list.length;
+  const byShare = (list) => Object.fromEntries(shares.map((s) => [s, r(mae(list, s))]));
+  const best = (list) => shares.reduce((a, b) => (mae(list, b) < mae(list, a) ? b : a));
+  const pairOrder = (list, value) => {
+    let right = 0,
+      total = 0;
+    const groups = Map.groupBy(list, (c) => `${c.week}:${c.pos}`);
+    for (const group of groups.values())
+      for (let i = 0; i < group.length; i++)
+        for (let j = i + 1; j < group.length; j++) {
+          const actual = group[i].actual - group[j].actual,
+            projected = value(group[i]) - value(group[j]);
+          if (!actual || !projected) continue;
+          total++;
+          if (actual > 0 === projected > 0) right++;
+        }
+    return r(right / total);
+  };
+  const rmse = (list, share) =>
+    Math.sqrt(list.reduce((s, c) => s + (c.actual - c.by[share]) ** 2, 0) / list.length);
+  const bias = (list, share) => list.reduce((s, c) => s + c.by[share] - c.actual, 0) / list.length;
   const weeks = [...new Set(cases.map((c) => c.week))].sort((a, b) => a - b);
   const of = (week) => cases.filter((c) => c.week === week);
-  const shares = [0, 0.2, 0.4, 0.6, 0.8, 1];
-  const chosen = shares.reduce((a, b) => (mae(of(weeks[0]), b) < mae(of(weeks[0]), a) ? b : a));
+  const lastTrainWeek = weeks[Math.ceil(weeks.length / 2) - 1];
+  const train = cases.filter((c) => c.week <= lastTrainWeek);
+  const test = cases.filter((c) => c.week > lastTrainWeek);
+  const chosen = best(train);
   const shared = cases.filter((c) => c.espnPoints !== undefined);
+  const each = (list, measure) => Object.fromEntries(shares.map((s) => [s, r(measure(list, s))]));
   return {
     weeks,
     players: cases.length,
-    maeByShare: Object.fromEntries(shares.map((s) => [s, r(mae(cases, s))])),
-    chosenOnFirstWeek: chosen,
-    lastWeekMae: Object.fromEntries([0, chosen].map((s) => [s, r(mae(of(weeks.at(-1)), s))])),
+    maeByShare: byShare(cases),
+    rmseByShare: each(cases, rmse),
+    biasByShare: each(cases, bias),
+    chosenThroughWeek: { week: lastTrainWeek, share: chosen, maeByShare: byShare(train) },
+    laterWeeks: { players: test.length, maeByShare: byShare(test), rmseByShare: each(test, rmse) },
+    // Weeks in which the chosen share beat the share the app uses now.
+    weeksChosenBeatsCurrent: `${weeks.filter((w) => mae(of(w), chosen) < mae(of(w), propLineWeight)).length} of ${weeks.length}`,
+    byPosition: Object.fromEntries(
+      ['QB', 'RB', 'WR', 'TE'].map((pos) => {
+        const list = cases.filter((c) => c.pos === pos);
+        return [
+          pos,
+          {
+            players: list.length,
+            maeByShare: byShare(list),
+            biasByShare: each(list, bias),
+          },
+        ];
+      }),
+    ),
     sameAsEspn: {
       players: shared.length,
       model: r(mae(shared, 0)),
       withLines: r(mae(shared, propLineWeight)),
+      withChosen: r(mae(shared, chosen)),
       espn: r(shared.reduce((s, c) => s + Math.abs(c.actual - c.espnPoints), 0) / shared.length),
+      pairwiseOrder: {
+        model: pairOrder(shared, (c) => c.by[0]),
+        withLines: pairOrder(shared, (c) => c.by[propLineWeight]),
+        withChosen: pairOrder(shared, (c) => c.by[chosen]),
+        espn: pairOrder(shared, (c) => c.espnPoints),
+      },
     },
   };
 }

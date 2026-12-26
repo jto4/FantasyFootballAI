@@ -20,6 +20,8 @@ export type WeeklyBriefing = {
   }[];
   waivers: { id: string; name: string; position: string; gain: number }[];
   notes: string[];
+  /** The saved roster is this many weeks old (two or more), so no swaps or pickups are suggested. */
+  rosterWeeksBehind?: number;
   matchup?: {
     week: number;
     you: MatchupSide;
@@ -114,6 +116,8 @@ export function isWeeklyBriefing(value: unknown): value is WeeklyBriefing {
     Array.isArray(value.notes) &&
     value.notes.length <= 10 &&
     value.notes.every((n) => text(n, 400)) &&
+    (value.rosterWeeksBehind === undefined ||
+      (Number.isInteger(value.rosterWeeksBehind) && Number(value.rosterWeeksBehind) >= 2)) &&
     (value.matchup === undefined ||
       (record(value.matchup) &&
         Number.isInteger(value.matchup.week) &&

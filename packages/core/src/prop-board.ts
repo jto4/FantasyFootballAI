@@ -82,6 +82,13 @@ export const propMedianRatio: Partial<Record<FootballStatKey, number>> = {
 const round = (n: number) => Math.round(n * 10) / 10;
 
 /**
+ * Smallest edge over break-even that earns a lean, for stats where thinner edges lost money.
+ * Rebuilt from pregame data over weeks 1–16 of 2026, receiving-yard leans under two points of edge
+ * went 255–253, while those above went 86–64 in weeks 1–8 and 67–46 in weeks 9–16.
+ */
+export const minLeanEdge: Partial<Record<FootballStatKey, number>> = { receiving_yards: 0.02 };
+
+/**
  * Joins published prop lines with the app's own stat projection and this season's game log. Leans
  * come from the prop model's line-anchored chance; each is tracked and graded so its record, not
  * its confidence, decides whether it deserves attention.
@@ -182,7 +189,7 @@ export function buildPropBoard(input: {
           ['passing_tds', 'passing_interceptions'].includes(line.stat) &&
           (model.side === 'over' ? line.overOdds : line.underOdds) === undefined
         )
-          ? model.edge > Math.max(0, input.minEdge ?? 0)
+          ? model.edge > Math.max(minLeanEdge[line.stat] ?? 0, input.minEdge ?? 0)
             ? {
                 lean: {
                   side: model.side,

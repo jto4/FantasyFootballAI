@@ -389,7 +389,7 @@ export function ReportsPage({
           <LeagueVisuals
             key={league.id}
             data={reportVisuals(league)}
-            syncedAt={league.lastSyncedAt}
+            syncedAt={league.lastSyncedAt ?? league.snapshotImportedAt}
           />
           <LeagueTrends key={`trends:${league.id}`} league={league} />
         </>

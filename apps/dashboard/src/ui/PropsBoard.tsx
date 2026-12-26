@@ -408,13 +408,19 @@ export function PropsBoard({
         <p>
           Sportsbooks know things it doesn’t, like role changes and late injury news, so the line is
           treated as a coin flip and the model may claim only part of its disagreement. A lean needs
-          the model’s chance to clear break-even (52.4% at −110). Touchdown and interception lines
-          are often priced far from −110, so they get no lean without a real price.
+          the model’s chance to clear break-even (52.4% at −110), and receiving yards needs two
+          extra points because thinner edges there lost money. Touchdown and interception lines are
+          often priced far from −110, so they get no lean without a real price.
         </p>
         <p>
           Each lean is saved before kickoff and graded after the game. Lines can move, and the
-          record uses the line seen last before kickoff. Nothing here has shown a lasting edge over
-          sportsbooks.
+          record uses the line seen last before kickoff.
+        </p>
+        <p>
+          <strong>A longer test is less flattering than the record above.</strong> Rebuilt for weeks
+          1–16 of 2026, reception leans were right 56% of the time (484–379) and receiving-yard
+          leans under today’s rule 58% (153–110). That rule was picked with those same games in
+          view, and real prices were not available, so neither is proof of an edge.
         </p>
       </details>
     </section>

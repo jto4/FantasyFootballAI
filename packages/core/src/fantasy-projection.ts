@@ -27,11 +27,12 @@ export interface UsageInput {
 
 /**
  * Share of the gap to a sportsbook's prop line a weekly projection closes. Books price late role
- * and injury news the stat model lacks: chosen on week 7 of 2026 and confirmed on week 8, it took
- * average error from 5.38 to 5.26 (see docs/decisions.md). Not used by the prop model, whose leans
+ * and injury news the stat model lacks. Weeks 1–8 of 2026 favored closing most of the gap, and on
+ * weeks 9–16 this share took average error from 5.29 to 5.10 (0.6 gave 5.12). All of it does no
+ * better on squared error and pulls totals low, since a line is a median (see docs/decisions.md). Not used by the prop model, whose leans
  * must stay an independent opinion of the line.
  */
-export const propLineWeight = 0.6;
+export const propLineWeight = 0.8;
 
 /** Saved prop lines for one player and game, from `propLineKey`. */
 export type PlayerPropLines = Partial<Record<FootballStatKey, number>>;

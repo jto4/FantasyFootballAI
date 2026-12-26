@@ -4,6 +4,7 @@
 // Each stat's weight is chosen on the first week and scored on the last. The model's chance comes
 // from defaultMarketWeight, so run it on stats still priced, or read the mean and line columns.
 // Usage: node scripts/research/prop-line-review.mjs <lines.json> <firstWeek> <lastWeek> [out.json]
+//   [--season=2025] [--cases=<file>]; earlier weeks and seasons: fetch-espn-prop-lines.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import { PublicFootballData, PublicUsageData } from '../../packages/integrations/dist/index.js';
 import {
@@ -16,7 +17,7 @@ import {
 import { propModelFor } from '../../apps/api/dist/prop-model-runtime.js';
 
 const [linesFile, firstWeek, lastWeek, outFile] = process.argv.slice(2);
-const season = 2026;
+const season = Number(process.argv.find((a) => a.startsWith('--season='))?.slice(9) ?? 2026);
 const data = await new PublicFootballData().get(season);
 const usage = await new PublicUsageData().get(season).catch(() => undefined);
 const saved = JSON.parse(readFileSync(linesFile, 'utf8')).items;
@@ -90,6 +91,7 @@ for (let week = Number(firstWeek); week <= Number(lastWeek); week++) {
         stat: r.stat,
         line: r.line,
         mean: r.model.mean,
+        chance: r.model.overChance,
         lean: r.lean?.side,
         actual: graded.actual,
       });
@@ -103,6 +105,10 @@ const logLoss = (list, stat, weight) =>
     return sum - Math.log(c.actual > c.line ? q : 1 - q);
   }, 0) / list.length;
 const weights = Array.from({ length: 21 }, (_, i) => round(i * 0.05, 2));
+const record = (list) => {
+  const won = list.filter((r) => r.actual > r.line === (r.lean === 'over')).length;
+  return `${won}-${list.length - won}`;
+};
 const report = {};
 for (const stat of [...new Set(rows.map((r) => r.stat))].sort()) {
   const list = rows.filter((r) => r.stat === stat);
@@ -122,8 +128,19 @@ for (const stat of [...new Set(rows.map((r) => r.stat))].sort()) {
       line: round(list.reduce((s, r) => s + Math.abs(r.line - r.actual), 0) / list.length, 2),
     },
     leans: `${wins}-${leans.length - wins}`,
+    overs: record(leans.filter((r) => r.lean === 'over')),
+    unders: record(leans.filter((r) => r.lean === 'under')),
+    // Across every week: the best single weight, and how much it gains over trusting the line.
+    allWeeks: {
+      bestWeight: best(decided),
+      logLoss: Object.fromEntries(
+        [0, 0.15, 0.25, 0.4, 0.6].map((w) => [w, round(logLoss(decided, stat, w), 4)]),
+      ),
+    },
     bestWeight: { [`week${firstWeek}`]: best(first), [`week${lastWeek}`]: best(last) },
   };
 }
 console.log(JSON.stringify(report, null, 2));
 if (outFile) writeFileSync(outFile, JSON.stringify({ firstWeek, lastWeek, report }, null, 2));
+const casesFile = process.argv.find((a) => a.startsWith('--cases='))?.slice(8);
+if (casesFile) writeFileSync(casesFile, JSON.stringify(rows));

@@ -163,7 +163,8 @@ export function createProviderRouter(dependencies: ProviderRouteDependencies): R
       // errors are fixed, path-free messages (an unverified version, a limit), so they say
       // exactly what is wrong instead of a generic hint.
       if (error instanceof SignedInCodexError)
-        return res.status(502).json({ error: error.message, code: `codex_${error.code}` });
+        // The dashboard keeps a message only when its code is in the shared contract.
+        return res.status(502).json({ error: error.message, code: 'provider_failure' });
       res.status(502).json({
         error:
           settings.aiRuntime?.mode === 'codex-cli'

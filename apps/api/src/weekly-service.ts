@@ -40,6 +40,7 @@ import {
   lineupChanges,
   newsMentions,
   plannedReplacement,
+  rosterWeeksBehind,
   satOut,
   shownPlayChance,
   weeklyMatchup,
@@ -106,6 +107,8 @@ export interface WeeklyBriefing {
   }[];
   waivers: { id: string; name: string; position: string; gain: number }[];
   notes: string[];
+  /** Set when the saved roster is two or more weeks old; swaps and pickups are then left out. */
+  rosterWeeksBehind?: number;
   matchup?: {
     week: number;
     you: MatchupSide;
@@ -289,7 +292,8 @@ export function createWeeklyService(
     );
     const name = (id: string) => byId.get(id)?.name ?? roster.find((p) => p.id === id)?.name ?? id;
     const optimal = lineupPlan?.lineup;
-    const changes = lineupChanges({ league, optimal, starters, byId, roster, name });
+    const behind = rosterWeeksBehind(week, leagueWeek);
+    const changes = behind ? [] : lineupChanges({ league, optimal, starters, byId, roster, name });
     const considered = roster.filter((p) => !isInactiveFootballStatus(byId.get(p.id)?.status));
     const known = considered.filter((p) => byId.get(p.id)?.projectedPoints !== undefined).length;
     const played = considered.filter((p) =>
@@ -322,7 +326,7 @@ export function createWeeklyService(
               : ('roster' as const),
         ...(evidence?.validUntil ? { validUntil: evidence.validUntil } : {}),
       }));
-    const waivers = (waiverPlan?.candidates ?? [])
+    const waivers = ((!behind && waiverPlan?.candidates) || [])
       .filter((candidate) => (candidate.value ?? 0) > 0)
       .slice(0, 3)
       .map((candidate) => ({
@@ -339,7 +343,7 @@ export function createWeeklyService(
       notes.push(
         `League data is from week ${leagueWeek}; the NFL is on week ${week}. Update the league to see this week’s roster moves.`,
       );
-    if (startersWeek !== undefined && startersWeek !== week)
+    if (!behind && startersWeek !== undefined && startersWeek !== week)
       notes.push(`Compared with your week ${startersWeek} starters.`);
     if (!known && played && played === considered.length)
       notes.push(`Every week ${week} game on your roster has started; Live has the scores.`);
@@ -368,6 +372,7 @@ export function createWeeklyService(
       availability,
       waivers,
       notes,
+      ...(behind ? { rosterWeeksBehind: behind } : {}),
     };
     // A kickoff changes who is locked in, so a shared result must not outlive the next one.
     const kickoffs = loaded.data.games
@@ -468,7 +473,8 @@ export function createWeeklyService(
     const { summary, byId, roster } = await briefingWithEvidence(leagueId, teamId);
     const leagueRow = deps.store.snapshot().leagues.find((row) => row.id === leagueId)!;
     const loaded = await load({ mode: 'lineup', leagueId, week: summary.week });
-    const starters = summary.matchup?.you.starters ?? [];
+    // An old roster's starters are not this week's; the out-of-date notice covers it instead.
+    const starters = summary.rosterWeeksBehind ? [] : (summary.matchup?.you.starters ?? []);
     const statusById = new Map(summary.availability.map((row) => [row.id, row.status]));
     const asOf = now();
     const weekGames = loaded.data.games.filter(
@@ -606,9 +612,14 @@ export function createWeeklyService(
   }
   /** Evidence for every player in the league pool, for this week or the rest of the season. */
   async function poolEvidence(leagueId: string, scope: 'week' | 'remaining-season') {
-    const { asOf, week, loaded, league } = await loadCurrentWeek(leagueId);
+    const { asOf, week, leagueWeek, loaded, league } = await loadCurrentWeek(leagueId);
     const evidence = await weekEvidence(loaded, league, week, asOf, scope);
-    return { league, week, season: loaded.season, evidence };
+    const staleWarnings = rosterWeeksBehind(week, leagueWeek)
+      ? [
+          `These rosters are from week ${leagueWeek} and the NFL is on week ${week}. Update the league first: players listed here may already be on a team.`,
+        ]
+      : [];
+    return { league, week, season: loaded.season, evidence, staleWarnings };
   }
   function requireTeam(leagueId: string, teamId: string) {
     const league = deps.store.snapshot().leagues.find((row) => row.id === leagueId);
@@ -618,13 +629,23 @@ export function createWeeklyService(
   /** Deterministic waiver ranking for this week; no AI call. */
   async function waiverDay(leagueId: string, teamId: string) {
     requireTeam(leagueId, teamId);
-    const { league, week, evidence } = await poolEvidence(leagueId, 'week');
-    return { leagueId, teamId, week, ...rankWaivers(league, teamId, evidence) };
+    const { league, week, evidence, staleWarnings } = await poolEvidence(leagueId, 'week');
+    const ranked = rankWaivers(league, teamId, evidence);
+    return {
+      leagueId,
+      teamId,
+      week,
+      ...ranked,
+      warnings: [...staleWarnings, ...ranked.warnings],
+    };
   }
   /** Deterministic one-for-one trade ideas over the rest of the season; no AI call. */
   async function tradeIdeas(leagueId: string, teamId: string) {
     requireTeam(leagueId, teamId);
-    const { league, week, evidence } = await poolEvidence(leagueId, 'remaining-season');
+    const { league, week, evidence, staleWarnings } = await poolEvidence(
+      leagueId,
+      'remaining-season',
+    );
     const ideas = findTrades(league, teamId, evidence);
     const estimated = evidence.filter((p) => p.projectedPoints !== undefined).length;
     return {
@@ -633,13 +654,16 @@ export function createWeeklyService(
       fromWeek: week,
       throughWeek: 18,
       ideas,
-      warnings: !estimated
-        ? ['No rest-of-season estimates are available yet, so trades cannot be compared.']
-        : ideas.length
-          ? []
-          : [
-              'No one-for-one trade improves both teams’ best lineups right now. Everyone’s holding their guys like family heirlooms.',
-            ],
+      warnings: [
+        ...staleWarnings,
+        ...(!estimated
+          ? ['No rest-of-season estimates are available yet, so trades cannot be compared.']
+          : ideas.length
+            ? []
+            : [
+                'No one-for-one trade improves both teams’ best lineups right now. Everyone’s holding their guys like family heirlooms.',
+              ]),
+      ],
     };
   }
   /**

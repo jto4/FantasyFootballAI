@@ -14,6 +14,10 @@ it and add a short line to "Completed (summary)"; add a dated review only when
 
 Recent passes, newest first. Details are in `decisions.md` and the dated reviews.
 
+- December 26 (week 16 review): prop lines rebuilt from ESPN for weeks 1–16; projections close 80%
+  of the gap to them (5.22 against ESPN's 5.26 on shared players); quarterbacks without a line use
+  the model alone; thin receiving-yard leans dropped; no swaps or pickups from rosters two or more
+  weeks old; the AI notice names an unverified Codex. See `decisions.md`.
 - November 12 (week 9 review): D/ST and kicker forecasts graded with ESPN's position rules
   (older ones regraded); leans keep their sportsbook price and the record shows units at real
   prices and overs/unders apart; the game model saves a forecast for every game daily; Questionable
@@ -132,9 +136,8 @@ Recent passes, newest first. Details are in `decisions.md` and the dated reviews
 
 - [ ] Close the gap to ESPN's accuracy (5.50 vs 5.28 points on the same games). Calibration, an early-season blend and QB-specific changes were tested and did not help; next candidates are teammate correlation in win probability, an in-game win chance from the game clock, a returning-teammate adjustment, using vacated carries in prop leans, and target redistribution once more injury seasons are available.
 - [ ] Replace the two remaining `window.prompt` calls (email subject and reply-to when sending a saved report) with in-app fields, and move the remaining string-only error displays (settings sections, imports) onto `ErrorNotice` with retry.
-- [ ] Once 3+ weeks of closing lines are saved, score the prop model against them (log loss and hit rate at the closing line).
 - [ ] Each week, run `scripts/research/prop-line-review.mjs` on the saved lines. Rushing and quarterback volume props have no leans for now; retest them after a rushing model change, and if receiving props' Brier score stops being below 0.25 over several weeks, take them to weight 0 too.
-- [ ] Each week, rerun `fantasy-projection-backtest.mjs --lines=<file>`; `propLineWeight` rests on two weeks, so revisit it once 6+ weeks of lines are saved.
+- [ ] Codex 0.180.0-alpha.5.1 fails the isolation proof before sending a request; find out why before considering it again (`docs/support-matrix.md`).
 - [ ] Before any public release, review data licences: CC BY-SA sources and Pro Football Reference terms for snap counts.
 - [ ] Retest the discount for teammates of a replaced quarterback once 2026 has more cases (tight ends fell about 25% in both seasons, on 16 games).
 - [ ] Re-run `node scripts/research/prop-model-backtest.mjs out.json --emit packages/core/src/prop-model-settings.ts` after the season to refit with a full 2026.

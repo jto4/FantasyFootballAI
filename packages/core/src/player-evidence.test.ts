@@ -306,7 +306,7 @@ it('moves a week’s projection toward saved prop lines, unless switched off', (
   expect(asked).toHaveLength(1);
 });
 
-it('skips the recent-average blend for a quarterback with prop lines', () => {
+it('uses the model alone for a quarterback, with or without prop lines', () => {
   const passer = {
     ...input,
     league: { ...league, scoring: { ...league.scoring, pass_yd: 0.04, pass_td: 4 } },
@@ -330,12 +330,13 @@ it('skips the recent-average blend for a quarterback with prop lines', () => {
   };
   const own = (e: ReturnType<typeof buildPlayerEvidence>[number]) =>
     e.metrics.find((m) => m.id.endsWith(':projected'))?.value;
-  const blended = buildPlayerEvidence(passer)[0]!;
+  const unlined = buildPlayerEvidence(passer)[0]!;
   const lined = buildPlayerEvidence({
     ...passer,
     propLines: () => new Map([[propLineKey('next', player.name), { passing_yards: 300 }]]),
   })[0]!;
-  expect(blended.projectedPoints).not.toBeCloseTo(own(blended)!, 2);
+  expect(unlined.projectedPoints).toBeCloseTo(own(unlined)!, 2);
+  expect(lined.projectedPoints).not.toBeCloseTo(unlined.projectedPoints!, 2);
   expect(lined.projectedPoints).toBeCloseTo(own(lined)!, 2);
 });
 

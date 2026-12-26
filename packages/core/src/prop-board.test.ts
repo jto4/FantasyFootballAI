@@ -91,6 +91,28 @@ it('takes the lean from the model’s chance against break-even and skips unpric
   expect(rows[2]!.lean).toMatchObject({ strength: 'slight', score: 0.02 });
 });
 
+it('asks more of a receiving-yards edge than of other stats', () => {
+  const rows = (overChance: number) =>
+    buildPropBoard({
+      lines: (['receiving_yards', 'receptions'] as const).map((stat) => ({
+        id: stat,
+        gameId: game.id,
+        playerName: 'Fictional Receiver',
+        stat,
+        line: 4.5,
+        sportsbook: 'DraftKings',
+        source: 'espn' as const,
+        observedAt: '2026-10-23T00:00:00Z',
+      })),
+      games: [game],
+      stats: [],
+      week: 7,
+      predict: () => ({ mean: 5, median: 5, overChance, sampleGames: 5 }),
+    }).map((row) => row.lean?.side);
+  expect(rows(0.535)).toEqual([undefined, 'over']);
+  expect(rows(0.55)).toEqual(['over', 'over']);
+});
+
 it('grades a saved lean from the game’s stats and summarizes against break-even', () => {
   const lean: PropLeanRecord = {
     key: 'k',

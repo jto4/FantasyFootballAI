@@ -1,6 +1,7 @@
 import express from 'express';
-import type { AIProvider } from '@sidekick/core';
+import { isApiError, type AIProvider } from '@sidekick/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SignedInCodexError } from '@sidekick/integrations';
 import { createProviderRouter } from './provider-routes.js';
 
 describe('provider API routes', () => {
@@ -158,6 +159,14 @@ describe('provider API routes', () => {
     expect(await test.json()).toEqual({
       error: 'The AI runtime test failed. Check the API key, model, endpoint, or CLI command.',
     });
+
+    // An unverified Codex says so, in the shape the dashboard keeps rather than replaces.
+    vi.mocked(ai.generate).mockRejectedValueOnce(
+      new SignedInCodexError('unsupported-cli', undefined, 'codex-cli 9.9.9'),
+    );
+    const codex = await (await fetch(`${baseUrl}/api/ai/test`, { method: 'POST' })).json();
+    expect(isApiError(codex)).toBe(true);
+    expect(codex.error).toContain('ChatGPT updated its Codex to 9.9.9');
 
     const models = await fetch(`${baseUrl}/api/ai/models`, { method: 'POST' });
     expect(models.status).toBe(200);

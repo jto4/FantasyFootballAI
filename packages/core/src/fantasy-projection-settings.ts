@@ -9,7 +9,7 @@ import type {
 
 /** Weight on the stat model versus the player's recent fantasy average, by position. */
 export const fantasyModelWeight: Record<'QB' | 'RB' | 'WR' | 'TE', number> = {
-  QB: 0.5,
+  QB: 1,
   RB: 1,
   WR: 1,
   TE: 1,
@@ -22,45 +22,45 @@ export const vacatedCarryExponent = 0.75;
 export const fantasyOutcomeSpread: Record<'QB' | 'RB' | 'WR' | 'TE' | 'K' | 'DST', OutcomeSpread> =
   {
     QB: {
-      sdIntercept: 6.759,
-      sdSlope: 0.0912,
-      low: -1.232,
-      high: 1.331,
+      sdIntercept: 6.829,
+      sdSlope: 0.0873,
+      low: -1.234,
+      high: 1.327,
     },
     RB: {
-      sdIntercept: 3.359,
-      sdSlope: 0.3363,
-      low: -1.071,
-      high: 1.417,
+      sdIntercept: 3.355,
+      sdSlope: 0.3365,
+      low: -1.073,
+      high: 1.419,
     },
     WR: {
-      sdIntercept: 2.526,
-      sdSlope: 0.4094,
-      low: -1.133,
-      high: 1.291,
+      sdIntercept: 2.51,
+      sdSlope: 0.4044,
+      low: -1.213,
+      high: 1.289,
     },
     TE: {
-      sdIntercept: 3.122,
-      sdSlope: 0.3368,
-      low: -1.077,
-      high: 1.39,
+      sdIntercept: 3.152,
+      sdSlope: 0.3207,
+      low: -1.098,
+      high: 1.368,
     },
     K: {
-      sdIntercept: 3.467,
-      sdSlope: 0.186,
-      low: -1.183,
-      high: 1.418,
+      sdIntercept: 3.475,
+      sdSlope: 0.1853,
+      low: -1.182,
+      high: 1.417,
     },
     DST: {
-      sdIntercept: 5.385,
-      sdSlope: 0.0918,
-      low: -1.016,
-      high: 1.28,
+      sdIntercept: 5.382,
+      sdSlope: 0.0923,
+      low: -0.993,
+      high: 1.251,
     },
   };
 
 /** Questionable on the NFL injury report: chance of playing, and the projection multiplier when he plays. */
-export const questionableSettings: QuestionableParams = { playChance: 0.663, whenPlaying: 0.852 };
+export const questionableSettings: QuestionableParams = { playChance: 0.67, whenPlaying: 0.852 };
 
 /** A typical replacement starter's stat line: the floor for a backup stepping in; empty means off. */
 export const replacementQuarterbackLine: Partial<Record<FootballStatKey, number>> = {

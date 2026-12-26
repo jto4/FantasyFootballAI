@@ -235,7 +235,13 @@ export function WeeklyHome({
                   <div className="weekly-home-grid">
                     <article id="lineup-check" tabIndex={-1}>
                       <h3>Lineup check</h3>
-                      {briefing?.lineup.changes.length ? (
+                      {briefing?.rosterWeeksBehind ? (
+                        <p>
+                          <strong>This roster is {briefing.rosterWeeksBehind} weeks old.</strong>{' '}
+                          Swaps would be about players you may no longer have, so none are suggested
+                          until you update the league.
+                        </p>
+                      ) : briefing?.lineup.changes.length ? (
                         <ul className="weekly-answer">
                           {briefing.lineup.changes.map((change) => (
                             <li key={change.start.id}>
@@ -294,6 +300,10 @@ export function WeeklyHome({
                               Make changes on {platformName(league.platform)}
                             </a>
                           </>
+                        ) : briefing?.rosterWeeksBehind ? (
+                          <button className="primary-button" onClick={onRefresh}>
+                            Update league
+                          </button>
                         ) : (
                           <button className="primary-button" onClick={() => onAdvice('lineup')}>
                             Check my lineup
@@ -389,9 +399,11 @@ export function WeeklyHome({
                         </ul>
                       ) : null}
                       <p>
-                        {team?.faabRemaining !== undefined
-                          ? `$${team.faabRemaining} of FAAB left. Bids are a rule of thumb: about 1% of what is left per point he adds over the rest of the regular season.`
-                          : `Check your waiver priority and FAAB in ${platformName(league.platform)}.`}
+                        {briefing?.rosterWeeksBehind
+                          ? 'Pickups are hidden until you update the league: these players may already be on a team.'
+                          : team?.faabRemaining !== undefined
+                            ? `$${team.faabRemaining} of FAAB left. Bids are a rule of thumb: about 1% of what is left per point he adds over the rest of the regular season.`
+                            : `Check your waiver priority and FAAB in ${platformName(league.platform)}.`}
                       </p>
                       <div className="weekly-actions">
                         <button className="small-button" onClick={() => onAdvice('waivers')}>

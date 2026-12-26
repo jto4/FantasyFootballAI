@@ -1991,3 +1991,20 @@ it('builds the weekly briefing deterministically without any AI configuration or
     400,
   );
 });
+
+it('leaves swaps and pickups out of the briefing when the saved roster is weeks old', async () => {
+  const w = await workspace();
+  w.setNow(Date.parse('2026-10-07T12:00:00Z'));
+  await w.store.update((state) => {
+    state.leagues.find((league) => league.id === 'league')!.settings.currentWeek = 3;
+  });
+  const briefing = await (
+    await fetch(`${w.url}/api/advice/briefing?league=league&team=mine`)
+  ).json();
+  expect(briefing).toMatchObject({ week: 5, rosterWeeksBehind: 2, waivers: [] });
+  expect(briefing.lineup.changes).toEqual([]);
+  const waivers = await (
+    await fetch(`${w.url}/api/advice/waiver-day?league=league&team=mine`)
+  ).json();
+  expect(waivers.warnings[0]).toContain('from week 3');
+});

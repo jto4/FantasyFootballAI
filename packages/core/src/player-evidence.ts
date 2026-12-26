@@ -462,7 +462,7 @@ export function buildPlayerEvidence(input: PlayerEvidenceInput): PlayerAdviceEvi
         : undefined;
       // A backup's recent average is his mop-up games, which the replacement line is correcting.
       const replacing = (own as { replacedQuarterback?: string }).replacedQuarterback;
-      // With a line in the projection the average only dilutes it (QBs, weeks 7–8: 6.05 vs 6.15).
+      // With a line in the projection the average only dilutes it (QBs, weeks 7–8 of 2026: 6.05 vs 6.15).
       const lineShift = (own as { lineShift?: number }).lineShift;
       evidence.projectedPoints =
         weight < 1 && recentAverage !== undefined && !replacing && lineShift === undefined
@@ -578,7 +578,7 @@ export function buildPlayerEvidence(input: PlayerEvidenceInput): PlayerAdviceEvi
           'points/week',
           {
             sourceIds: evidence.projectionSourceIds,
-            description: `The projection closes ${Math.round(propLineWeight * 100)}% of the gap to saved prop lines, which price late news the stat model lacks (chosen on week 7 of 2026, checked on week 8).`,
+            description: `The projection closes ${Math.round(propLineWeight * 100)}% of the gap to saved prop lines, which price late news the stat model lacks (chosen on weeks 1–8 of 2026, checked on weeks 9–16).`,
           },
         );
       if (replacing)

@@ -70,6 +70,11 @@ export function LeagueDesk({
   weekly,
 }: Props) {
   const currentWeek = Number(league?.settings.currentWeek);
+  // An old import still says "week 10" in week 16; say how old it is beside the week.
+  const syncedAt = Date.parse(league?.lastSyncedAt ?? league?.snapshotImportedAt ?? '');
+  const dataAge = Number.isFinite(syncedAt)
+    ? Math.floor((Date.now() - syncedAt) / 86_400_000)
+    : undefined;
   const seasonPhase = league ? leagueSeasonPhase(league) : 'unknown';
   const ranking = league ? rankTeams(league) : undefined;
   const rankedTeams = ranking?.basis ? ranking.teams : [];
@@ -106,12 +111,12 @@ export function LeagueDesk({
           <p className="date-kicker">
             THE LEAGUE DESK <span>·</span>{' '}
             {league
-              ? seasonKicker(
+              ? `${seasonKicker(
                   seasonPhase,
                   currentWeek,
                   league.settings.playoffStartWeekSource === 'derived',
                   league.season,
-                )
+                )}${dataAge !== undefined && dataAge >= 7 ? ` · AS OF ${dataAge} DAYS AGO` : ''}`
               : 'YOUR LOCAL WORKSPACE'}
           </p>
           <h1>Sunday’s league desk</h1>
@@ -263,7 +268,10 @@ export function LeagueDesk({
           onToggle={(event) => onDisclosureChange?.('news', event.currentTarget.open)}
         >
           <summary>League standings & news</summary>
-          <LeagueVisuals data={reportVisuals(league)} syncedAt={league.lastSyncedAt} />
+          <LeagueVisuals
+            data={reportVisuals(league)}
+            syncedAt={league.lastSyncedAt ?? league.snapshotImportedAt}
+          />
           <LeagueTrends league={league} />
           <div className="section-heading">
             <div>

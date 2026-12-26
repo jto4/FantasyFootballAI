@@ -10,6 +10,7 @@ import {
   newsMentions,
   plannedReplacement,
   projectedTeamTotal,
+  rosterWeeksBehind,
   satOut,
 } from './weekly-lineup.js';
 
@@ -153,4 +154,12 @@ it('pairs each swap with the player who can share its slot, and stays quiet with
     bench: { id: 'dst-out', points: 5 },
   });
   expect(lineupChanges({ ...input, starters: new Set() })).toEqual([]);
+});
+
+it('stops advising from a roster two or more weeks old', () => {
+  expect(rosterWeeksBehind(16, 10)).toBe(6);
+  expect(rosterWeeksBehind(12, 10)).toBe(2);
+  // One week behind is normal until the league is refreshed.
+  expect(rosterWeeksBehind(11, 10)).toBeUndefined();
+  expect(rosterWeeksBehind(10, 10)).toBeUndefined();
 });

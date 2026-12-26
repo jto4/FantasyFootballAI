@@ -849,3 +849,32 @@ against 63.9%). Reports: `docs/research/2026-11-12-fantasy-projection-backtest.j
   by the existing rule: tight ends keep the 2025-and-2026 fit, which came closest to 80% on the
   held-out weeks (78%; the wider option overshot to 83%). Win probability stays at variance scale
   1.4: scales from 1.2 to 2 change 2026 Brier by under 0.001, so a shrink toward 50% has no support.
+
+## Week 16 review: more lines, fewer thin leans, old rosters (December 26, 2026)
+
+The app had been closed since November 27, so its own saved lines stop at week 12.
+
+- **Recovered lines.** ESPN keeps each finished game's opening and last prop value.
+  `scripts/research/fetch-espn-prop-lines.mjs` rebuilds them: 10,623 lines for weeks 1–16. Those
+  last updated before kickoff match the lines saved live 98% of the time; for the rest only the
+  opening line is used, and the tests below use opening lines throughout. ESPN's 2025 archive
+  (ESPN BET) is a ladder of alternates with no main line marked. Used naively it shows leans
+  winning 75%, which is an artifact, so 2025 is excluded.
+- **Prop lines in projections: 60% → 80% of the gap.** Weeks 1–8 favored the most weight; on weeks
+  9–16 error was 5.29 without lines, 5.12 at 60%, 5.10 at 80% and 5.08 at 100%. Squared error is
+  lowest at 80%. Projections run 0.4 points low per player at 80% because a line is a median;
+  dividing lines by the 2025 median-to-mean ratios removes that but raises average error to 5.14,
+  so it was not adopted. On 2,157 players shared with ESPN: 5.22 against 5.26, ordering 64.9%
+  against 65.2%. The model alone is still behind (5.39 on those players).
+- **Quarterbacks without a line use the model alone** instead of half recent average: 6.45 against
+  6.57 from week 4 on. The evidence is mixed (half was better in weeks 1–8, worse after).
+- **Receiving-yard leans need two points of edge.** Thinner ones went 255–253; the rest 86–64 in
+  weeks 1–8 and 67–46 in weeks 9–16. Receptions went 484–379 and are unchanged. The threshold was
+  chosen after seeing these weeks and −110 is assumed, so this is not proof of an edge; the Props
+  page says so.
+- **Old rosters.** Two or more weeks behind the NFL, Home gives no swaps, pickups or starter
+  alerts, and Waiver day and trades open with a warning. One week behind is normal before a refresh.
+- **Codex 0.180.0-alpha.5.1 stays blocked.** Both isolation captures failed: no model request
+  reached the capture server, and the fixture did not show the global-instruction read being
+  denied. The Home notice now gives that reason; its error code was not in the shared contract, so
+  the dashboard had replaced it with a generic message.
